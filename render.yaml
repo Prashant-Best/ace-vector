@@ -1,0 +1,27 @@
+# Render blueprint for the Ace Vector API (free plan).
+services:
+  - type: web
+    name: ace-vector-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build -w server
+    startCommand: npm start -w server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URL
+        sync: false # paste the MongoDB Atlas connection string in the Render dashboard
+      - key: CLIENT_ORIGIN
+        sync: false # the Vercel address, e.g. https://ace-vector.vercel.app
+      - key: DEMO_MODE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "2"
+      - key: ANTHROPIC_API_KEY
+        sync: false # optional; leave empty to keep the assistant in demo mode

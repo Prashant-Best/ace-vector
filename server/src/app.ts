@@ -14,7 +14,8 @@ import { meteringMiddleware } from './services/metering.js';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  // Number of proxies in front of the API (Render = 1; Vercel rewrite + Render = 2), so req.ip is the visitor's address.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
   app.use(helmet());
   app.use(cors({ origin: config.clientOrigins, credentials: true }));
   app.use(express.json({ limit: '200kb' }));

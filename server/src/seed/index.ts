@@ -44,6 +44,11 @@ const today = dayKey();
 const DEMO_PASSWORD = 'demo1234';
 
 async function main() {
+  // The seed wipes the whole database. On anything but a local database it must be asked for explicitly.
+  const local = /127\.0\.0\.1|localhost/.test(config.mongoUrl);
+  if (!local && process.env.ALLOW_SEED !== 'yes') {
+    throw new Error('Refusing to reset a remote database. Set ALLOW_SEED=yes if you really mean to wipe it and load demo data.');
+  }
   await mongoose.connect(config.mongoUrl);
   const dbName = mongoose.connection.db!.databaseName;
   console.log(`Resetting database "${dbName}"...`);
