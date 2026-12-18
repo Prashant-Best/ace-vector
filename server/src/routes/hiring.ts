@@ -10,6 +10,7 @@ import { audit } from '../services/audit.js';
 import { emit } from '../services/events.js';
 import { detectType, extractResumeText, RESUME_MAX_BYTES } from '../services/resumeFile.js';
 import { scoreApplication } from '../services/scoring.js';
+import { mlScore, modelStatus, trainCompanyModel } from '../services/shortlist.js';
 import { hashPassword } from './auth.js';
 
 export const hiringRouter = Router();
@@ -136,6 +137,21 @@ async function jobScope(a: Awaited<ReturnType<typeof requirePerm>>) {
   return can(a, 'hiring.write') ? { orgId: a.orgId } : { orgId: a.orgId, hiringManagerPersonId: a.personId };
 }
 
+// ---------------- Shortlist model ----------------
+
+hiringRouter.get('/hiring/model', async (req, res) => {
+  const a = requirePerm(req, 'hiring.read');
+  res.json(await modelStatus(a.orgId));
+});
+
+hiringRouter.post('/hiring/model/train', async (req, res) => {
+  const a = requirePerm(req, 'hiring.write');
+  const result = await trainCompanyModel(a.orgId, a.name);
+  if (!result.trained) throw badRequest(result.reason);
+  await audit(a, 'hiring.model_trained', `v${result.version}`, { trainedOn: result.trainedOn, accuracy: result.accuracy });
+  res.json({ result, status: await modelStatus(a.orgId) });
+});
+
 hiringRouter.get('/jobs', async (req, res) => {
   const a = requirePerm(req, 'hiring.read');
   const jobs = await Job.find(await jobScope(a)).sort({ status: -1, createdAt: -1 }).lean();
@@ -246,7 +262,7 @@ hiringRouter.post('/applications/:id/rescore', async (req, res) => {
   const job = await Job.findById(app.jobId).lean();
   const { parsed, score } = scoreApplication(job ?? {}, app.resumeText ?? '');
   app.parsed = { skills: parsed.skills, years: parsed.years, noticeDays: parsed.noticeDays ?? undefined, education: parsed.education ?? undefined };
-  app.set('score', score);
+  app.set('score', { ...score, ml: await mlScore(a.orgId, job ?? {}, app.resumeText ?? '') });
   await app.save();
   res.json({ application: app });
 });

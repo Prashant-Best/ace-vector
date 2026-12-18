@@ -10,68 +10,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { scoreApplication } from '../services/scoring.js';
 import { FEATURE_NAMES, features } from './features.js';
+import { bestThreshold, fit, metrics, predict } from './model.js';
 import { OUT_DIR, rng, type Row } from './sample-data.js';
 
 const EPOCHS = 1500;
-const LEARNING_RATE = 0.3;
-const L2 = 0.001;
 
-interface Model { weights: number[]; bias: number; mean: number[]; std: number[] }
-
-const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
-const now = () => performance.now();
 const fmt = (ms: number) => (ms < 1000 ? `${ms.toFixed(0)} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} s` : `${(ms / 60_000).toFixed(1)} min`);
-
-function fit(X: number[][], y: number[], epochs = EPOCHS): Model {
-  const d = X[0].length;
-  const mean = Array.from({ length: d }, (_, j) => X.reduce((a, x) => a + x[j], 0) / X.length);
-  const std = Array.from({ length: d }, (_, j) => Math.sqrt(X.reduce((a, x) => a + (x[j] - mean[j]) ** 2, 0) / X.length) || 1);
-  const Z = X.map((x) => x.map((v, j) => (v - mean[j]) / std[j]));
-  const w = new Array(d).fill(0);
-  let b = 0;
-  for (let e = 0; e < epochs; e++) {
-    const gw = new Array(d).fill(0);
-    let gb = 0;
-    for (let i = 0; i < Z.length; i++) {
-      let z = b;
-      for (let j = 0; j < d; j++) z += w[j] * Z[i][j];
-      const err = sigmoid(z) - y[i];
-      for (let j = 0; j < d; j++) gw[j] += err * Z[i][j];
-      gb += err;
-    }
-    for (let j = 0; j < d; j++) w[j] -= LEARNING_RATE * (gw[j] / Z.length + L2 * w[j]);
-    b -= (LEARNING_RATE * gb) / Z.length;
-  }
-  return { weights: w, bias: b, mean, std };
-}
-
-const predict = (m: Model, x: number[]) => sigmoid(m.bias + x.reduce((a, v, j) => a + m.weights[j] * ((v - m.mean[j]) / m.std[j]), 0));
-
-function metrics(scores: number[], y: number[], threshold: number) {
-  let tp = 0, fp = 0, tn = 0, fn = 0;
-  scores.forEach((s, i) => {
-    const p = s >= threshold ? 1 : 0;
-    if (p && y[i]) tp++;
-    else if (p) fp++;
-    else if (y[i]) fn++;
-    else tn++;
-  });
-  // AUC: chance a random shortlisted person ranks above a random rejected one.
-  const pos = scores.filter((_, i) => y[i]);
-  const neg = scores.filter((_, i) => !y[i]);
-  let wins = 0;
-  for (const p of pos) for (const n of neg) wins += p > n ? 1 : p === n ? 0.5 : 0;
-  return { accuracy: (tp + tn) / y.length, precision: tp / (tp + fp || 1), recall: tp / (tp + fn || 1), auc: wins / (pos.length * neg.length || 1) };
-}
-
-function bestThreshold(scores: number[], y: number[]) {
-  let best = { t: 0, acc: -1 };
-  for (const t of [...new Set(scores)].sort((a, b) => a - b)) {
-    const acc = metrics(scores, y, t).accuracy;
-    if (acc > best.acc) best = { t, acc };
-  }
-  return best.t;
-}
+const now = () => performance.now();
 
 // ---------- Load data and split 80/20, keeping each split balanced ----------
 const rows: Row[] = readFileSync(join(OUT_DIR, 'sample-applications.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -90,7 +35,7 @@ let t0 = now();
 const pilotX = pilot.map((x) => features(x.job, x.resumeText));
 const featMsPerRow = (now() - t0) / pilot.length;
 t0 = now();
-fit(pilotX, pilot.map((x) => x.label), 100);
+fit(pilotX, pilot.map((x) => x.label), { epochs: 100 });
 const trainMsPerRowEpoch = (now() - t0) / (pilot.length * 100);
 const estimate = (n: number) => n * featMsPerRow + n * EPOCHS * trainMsPerRowEpoch;
 console.log('TIME ESTIMATE (from a trial on 200 rows)');
@@ -141,6 +86,11 @@ for (const n of [50, 100, 200, 300, 500, 1000, train.length]) {
   console.log(`  ${String(sub.length).padStart(5)} decisions -> agrees with HR ${pct(acc)}  (trained in ${fmt(ms)})`);
 }
 
+// The starter model the app uses until a company has enough of its own decisions.
+writeFileSync(
+  join(import.meta.dirname, 'starterModel.ts'),
+  `/** Made by src/ml/train.ts from the sample data. Used until a company has enough of its own hiring decisions. */\nexport const STARTER_MODEL = ${JSON.stringify({ version: 'starter-1', trainedOn: train.length, accuracy: Math.round(mTest.accuracy * 1000) / 10, rulesAccuracy: Math.round(rTest.accuracy * 1000) / 10, weights: model.weights.map((w) => +w.toFixed(5)), bias: +model.bias.toFixed(5), mean: model.mean.map((w) => +w.toFixed(5)), std: model.std.map((w) => +w.toFixed(5)) }, null, 2)} as const;\n`,
+);
 writeFileSync(
   join(OUT_DIR, 'model.json'),
   JSON.stringify({ kind: 'logistic-regression-v1', features: FEATURE_NAMES, ...model, trainedOn: train.length, test: { model: mTest, rules: { ...rTest, cutOff: rulesCut } }, timing: { estimatedMs: predicted, actualMs: actual }, curve, trainedAt: new Date().toISOString() }, null, 2),

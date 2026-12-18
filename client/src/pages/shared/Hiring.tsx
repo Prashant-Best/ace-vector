@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Briefcase, CheckCircle2, Download, ExternalLink, MapPin, Plus, RefreshCw, Send, XCircle } from 'lucide-react';
+import { ArrowLeft, Brain, Briefcase, CheckCircle2, Download, ExternalLink, MapPin, Plus, RefreshCw, Send, XCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Avatar, Badge, Button, Card, Drawer, Empty, ErrorNote, Field, Input, PageHeader, Select, Skeleton, Textarea, cx } from '../../components/ui';
-import { api, fmtDate, inr } from '../../lib/api';
+import { Avatar, Badge, Button, Card, Drawer, Empty, ErrorNote, Field, Input, PageHeader, Progress, Select, Skeleton, Textarea, cx } from '../../components/ui';
+import { ago, api, fmtDate, inr } from '../../lib/api';
 import { useDepartments } from './People';
 
 export const STAGE_LABEL: Record<string, string> = {
@@ -24,7 +24,7 @@ interface App {
   _id: string;
   stage: string;
   personId: { _id: string; name: string; email: string; phone?: string };
-  score?: { total: number; passedFilters: boolean; scorer: string; breakdown: { criterion: string; points: number; max: number; evidence: string }[] };
+  score?: { total: number; passedFilters: boolean; scorer: string; breakdown: { criterion: string; points: number; max: number; evidence: string }[]; ml?: { probability: number; source: 'starter' | 'company'; version: string } };
   parsed?: { skills: string[]; years: number; noticeDays?: number; education?: string };
   history: { stage: string; at: string; byName: string; note?: string }[];
   offer?: { ctcInr: number; joiningDate: string; designation: string; status: string };
@@ -38,6 +38,82 @@ function gapLabel(breakdown: { criterion: string; points: number; max: number }[
 }
 
 const scoreColor =(n = 0) => (n >= 80 ? 'green' : n >= 60 ? 'blue' : n >= 40 ? 'amber' : 'gray');
+
+interface ModelStatus {
+  source: 'starter' | 'company';
+  current: { version: number | string; trainedOn: number; accuracy: number; rulesAccuracy: number; testedOn?: number; trainedAt?: string; trainMs?: number; trainedBy?: string };
+  decisions: { shortlisted: number; rejected: number; total: number };
+  newSinceTraining: number;
+  canTrain: boolean;
+  minDecisions: number;
+  minPerSide: number;
+  targetDecisions: number;
+}
+
+/** Shows which shortlist model is in use, how good it is, and lets HR retrain it. */
+function ShortlistModelCard({ canTrain }: { canTrain?: boolean }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['hiring-model'], queryFn: () => api.get<ModelStatus>('/hiring/model') });
+  const train = useMutation({
+    mutationFn: () => api.post<{ result: { trainMs: number; rescored: number } }>('/hiring/model/train'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hiring-model'] });
+      qc.invalidateQueries({ queryKey: ['job'] });
+    },
+  });
+  const m = q.data;
+  if (!m) return null;
+  const own = m.source === 'company';
+  const toGo = Math.max(0, m.minDecisions - m.decisions.total);
+  return (
+    <Card className="mb-6">
+      <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+        <div className="min-w-64 flex-1">
+          <div className="flex items-center gap-2">
+            <Brain size={17} className="text-brand-600" />
+            <span className="font-medium">Shortlist model</span>
+            <Badge color={own ? 'green' : 'gray'}>{own ? `Your model, v${m.current.version}` : 'Starter model'}</Badge>
+          </div>
+          <p className="mt-1.5 text-sm text-zinc-600">
+            {own
+              ? `Learned from ${m.current.trainedOn} of your hiring decisions${m.current.trainedAt ? `, ${ago(m.current.trainedAt)}` : ''}. It predicts how likely HR is to shortlist each new applicant. It runs on our server, with no AI service, and never moves anyone.`
+              : `Trained on sample data until you have ${m.minDecisions} decisions of your own (${toGo} to go). It predicts how likely HR is to shortlist each new applicant, and never moves anyone.`}
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-6 text-sm">
+          <div>
+            <div className="text-xs text-zinc-500">Agrees with HR</div>
+            <div className="mt-0.5 text-lg font-semibold tabular">{m.current.accuracy}%</div>
+            <div className="text-xs text-zinc-500">rules score: {m.current.rulesAccuracy}%</div>
+          </div>
+          <div>
+            <div className="text-xs text-zinc-500">Decisions so far</div>
+            <div className="mt-0.5 text-lg font-semibold tabular">{m.decisions.total}</div>
+            <div className="text-xs text-zinc-500 tabular">{m.decisions.shortlisted} moved on · {m.decisions.rejected} rejected</div>
+          </div>
+          <div>
+            <div className="text-xs text-zinc-500">New since training</div>
+            <div className="mt-0.5 text-lg font-semibold tabular">{own ? m.newSinceTraining : '–'}</div>
+            <div className="text-xs text-zinc-500">Retrains itself after 20</div>
+          </div>
+        </div>
+      </div>
+      <div className="mt-4">
+        <Progress value={Math.min(100, (m.decisions.total / m.targetDecisions) * 100)} />
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+          <span className="tabular">{Math.min(m.decisions.total, m.targetDecisions)} of {m.targetDecisions} decisions, where accuracy usually levels off</span>
+          {canTrain && (
+            <Button size="sm" variant="secondary" disabled={!m.canTrain || train.isPending} onClick={() => train.mutate()} title={m.canTrain ? undefined : `Needs ${m.minDecisions} decisions with at least ${m.minPerSide} on each side`}>
+              <RefreshCw size={14} className={train.isPending ? 'animate-spin' : undefined} /> {train.isPending ? 'Training…' : 'Retrain now'}
+            </Button>
+          )}
+        </div>
+        {train.data && <p className="mt-2 text-xs text-emerald-700">Trained in {train.data.result.trainMs} ms and re-scored {train.data.result.rescored} waiting application(s).</p>}
+        <ErrorNote error={train.error} />
+      </div>
+    </Card>
+  );
+}
 
 export function JobsList({ base, canCreate }: { base: string; canCreate?: boolean }) {
   const q = useQuery({ queryKey: ['jobs'], queryFn: () => api.get<{ jobs: Job[] }>('/jobs') });
@@ -62,6 +138,7 @@ export function JobsList({ base, canCreate }: { base: string; canCreate?: boolea
           </>
         }
       />
+      <ShortlistModelCard canTrain={canCreate} />
       {q.isLoading ? (
         <div className="grid gap-4 md:grid-cols-2">
           <Skeleton className="h-40" />
@@ -219,6 +296,7 @@ export function JobPipeline({ base }: { base: string }) {
                         </div>
                         {a.score && <Badge color={scoreColor(a.score.total)}>{a.score.total}</Badge>}
                       </div>
+                      {a.score?.ml && <div className="mt-1.5 text-[11px] text-zinc-500">Model: <span className="tabular font-medium text-zinc-700">{a.score.ml.probability}%</span> likely to be shortlisted</div>}
                       {a.score && !a.score.passedFilters && <div className="mt-2 text-[11px] text-amber-700">{gapLabel(a.score.breakdown)}</div>}
                     </button>
                   ))}
@@ -295,6 +373,15 @@ function ApplicationDrawer({ id, canEdit, onClose, jobId, jobTitle }: { id: stri
                 )
               }
             >
+              {a.score.ml && (
+                <div className="mb-4 flex items-center gap-3 rounded-lg bg-zinc-50 px-3 py-2.5 text-sm">
+                  <Brain size={16} className="shrink-0 text-brand-600" />
+                  <span>
+                    Shortlist model: <span className="font-semibold tabular">{a.score.ml.probability}%</span> likely HR moves them forward
+                    <span className="text-zinc-500"> · {a.score.ml.source === 'company' ? 'learned from your decisions' : 'starter model'}</span>
+                  </span>
+                </div>
+              )}
               <p className="mb-3 text-xs text-zinc-500">Each point comes with the line from the resume that earned it. The score sorts the list; it never rejects anyone.</p>
               <ul className="space-y-2.5">
                 {a.score.breakdown.map((b, i) => (

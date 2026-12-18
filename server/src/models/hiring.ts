@@ -41,6 +41,7 @@ const applicationSchema = new Schema(
       scorer: String,
       passedFilters: Boolean,
       breakdown: [{ criterion: String, points: Number, max: Number, evidence: String, _id: false }],
+      ml: { probability: Number, source: { type: String, enum: ['starter', 'company'] }, version: String },
     },
     history: [{ stage: String, at: Date, byName: String, note: String, _id: false }],
     offer: {
@@ -98,3 +99,26 @@ const resumeFileSchema = new Schema(
 );
 resumeFileSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const ResumeFile = model('ResumeFile', resumeFileSchema);
+
+/** A company's own shortlist model, trained from its HR decisions (see services/shortlist.ts). */
+const shortlistModelSchema = new Schema(
+  {
+    orgId: { type: id, required: true, unique: true },
+    version: Number,
+    weights: [Number],
+    bias: Number,
+    mean: [Number],
+    std: [Number],
+    trainedOn: Number,
+    shortlisted: Number,
+    rejected: Number,
+    accuracy: Number,
+    rulesAccuracy: Number,
+    testedOn: Number,
+    trainMs: Number,
+    trainedAt: Date,
+    trainedBy: String,
+  },
+  { timestamps: true },
+);
+export const ShortlistModel = model('ShortlistModel', shortlistModelSchema);

@@ -17,7 +17,7 @@ const TRIGGER: Record<string, string> = {
   'leave.approved': 'When leave is approved',
   schedule: 'Checks every minute',
 };
-const SETTING_LABEL: Record<string, string> = { notifyAbove: 'Tell recruiters when score is at least', afterHours: 'Escalate after (hours)', urgentHours: 'Reply deadline for urgent (hours)', highHours: 'Reply deadline for high (hours)', normalHours: 'Reply deadline for normal (hours)', lowHours: 'Reply deadline for low (hours)', afterDays: 'Close resolved tickets after (days)' };
+const SETTING_LABEL: Record<string, string> = { notifyAbove: 'Tell recruiters when score is at least', afterHours: 'Escalate after (hours)', urgentHours: 'Reply deadline for urgent (hours)', highHours: 'Reply deadline for high (hours)', normalHours: 'Reply deadline for normal (hours)', lowHours: 'Reply deadline for low (hours)', afterDays: 'Close resolved tickets after (days)', afterNewDecisions: 'Retrain after this many new decisions' };
 
 export default function Automations() {
   const { data: s } = useSession();

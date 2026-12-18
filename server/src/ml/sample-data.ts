@@ -41,15 +41,15 @@ export function rng(seed: number) {
   };
 }
 
-export function makeRows(total: number, seed = 42): Row[] {
+export function makeRows(total: number, seed = 42, jobs: Job[] = JOBS): Row[] {
   const r = rng(seed);
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
   const normal = () => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
-  const perClass = Math.floor(total / 2 / JOBS.length); // per job and per decision, so every role is 50/50
+  const perClass = Math.floor(total / 2 / jobs.length); // per job and per decision, so every role is 50/50
   const pos: Row[] = [];
   const neg: Row[] = [];
 
-  for (const job of JOBS) {
+  for (const job of jobs) {
     let p = 0;
     let n = 0;
     while (p < perClass || n < perClass) {

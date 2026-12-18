@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose';
 import { addDays, dayKey, workingDaysBetween } from '../lib/http.js';
 import { DomainEvent, Membership, Organization } from '../models/core.js';
-import { Application, Job, JoiningPlan } from '../models/hiring.js';
+import { Application, Job, JoiningPlan, ShortlistModel } from '../models/hiring.js';
 import { Automation, AutomationRun } from '../models/ops.js';
 import { Attendance, LeaveBalance, LeaveRequest, LeaveType, Person } from '../models/people.js';
 import { notifyRoles, notifyUser, systemAudit } from './audit.js';
@@ -10,6 +10,7 @@ import { meter } from './metering.js';
 import { scoreApplication } from './scoring.js';
 import { Asset, Ticket } from '../models/service.js';
 import { retrieve } from './assistant.js';
+import { modelStatus, mlScore, trainCompanyModel } from './shortlist.js';
 
 /**
  * Automation templates. Each company switches them on or off and can change their settings.
@@ -56,6 +57,8 @@ async function userOf(orgId: Types.ObjectId, personId: unknown) {
   return m?.userId ?? null;
 }
 
+const lastRetrainCheck = new Map<string, number>();
+
 export const TEMPLATES: Template[] = [
   {
     key: 'auto_screen',
@@ -71,7 +74,8 @@ export const TEMPLATES: Template[] = [
       const job = await Job.findById(app.jobId).lean();
       const { parsed, score } = scoreApplication(job ?? {}, app.resumeText ?? '');
       app.parsed = { skills: parsed.skills, years: parsed.years, noticeDays: parsed.noticeDays ?? undefined, education: parsed.education ?? undefined };
-      app.set('score', score);
+      const ml = await mlScore(orgId, job ?? {}, app.resumeText ?? '');
+      app.set('score', { ...score, ml });
       if (app.stage === 'applied') {
         app.stage = 'screening';
         app.history.push({ stage: 'screening', at: new Date(), byName: 'Automation', note: `Scored ${score.total}/100` });
@@ -80,11 +84,36 @@ export const TEMPLATES: Template[] = [
       meter(orgId.toString(), { resumesScored: 1 });
       step('Read resume', `${parsed.skills.length} skills, ${parsed.years} years found`);
       step('Scored against job', `${score.total}/100${score.passedFilters ? ', meets every requirement' : ', misses a requirement'}`);
+      step('Shortlist model', `${ml.probability}% likely to be shortlisted (${ml.source === 'company' ? 'your model' : 'starter model'})`);
       if (score.total >= (settings.notifyAbove ?? 70)) {
         const p = await Person.findById(app.personId).lean();
         await notifyRoles(orgId, ['hr', 'company_admin'], `Strong match: ${p?.name}`, `${score.total}/100 for ${job?.title}`, `/company/hiring/${app.jobId}`);
         step('Told recruiters', 'Strong match notification sent');
       }
+    },
+  },
+  {
+    key: 'shortlist_retrain',
+    name: 'Learn from hiring decisions',
+    description: 'Retrains the shortlist model from your HR decisions once enough new ones come in, and re-scores applications still waiting. Runs on our server, no AI service.',
+    trigger: 'schedule',
+    module: 'hiring',
+    minutesSaved: 2,
+    defaults: { afterNewDecisions: 20 },
+    async run({ orgId, settings, step }) {
+      const key = String(orgId);
+      if (Date.now() - (lastRetrainCheck.get(key) ?? 0) < 30 * 60_000) return 'skipped';
+      lastRetrainCheck.set(key, Date.now());
+      const doc = await ShortlistModel.findOne({ orgId }, { trainedAt: 1 }).lean();
+      if (doc?.trainedAt && Date.now() - doc.trainedAt.getTime() < 6 * 3600_000) return 'skipped';
+      const st = await modelStatus(orgId);
+      if (!st.canTrain || (st.source === 'company' && st.newSinceTraining < Number(settings.afterNewDecisions ?? 20))) return 'skipped';
+      const r = await trainCompanyModel(orgId, 'Automation');
+      if (!r.trained) return 'skipped';
+      step('Trained', `Version ${r.version} on ${r.trainedOn} decisions in ${r.trainMs} ms`);
+      step('Tested', `Agrees with HR ${r.accuracy}% (rules scorer ${r.rulesAccuracy}%)`);
+      step('Re-scored', `${r.rescored} waiting application(s)`);
+      await notifyRoles(orgId, ['hr', 'company_admin'], 'Shortlist model updated', `Learned from ${r.trainedOn} decisions; agrees with HR ${r.accuracy}% of the time`, '/company/hiring');
     },
   },
   {

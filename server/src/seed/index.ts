@@ -15,6 +15,8 @@ import { Attendance, LeaveBalance, LeaveRequest, LeaveType, Person } from '../mo
 import { joiningTasks, TEMPLATES } from '../services/automation.js';
 import { getSettings } from '../services/costs.js';
 import { scoreApplication } from '../services/scoring.js';
+import { mlScore, trainCompanyModel } from '../services/shortlist.js';
+import { JOBS as SAMPLE_JOBS, makeRows } from '../ml/sample-data.js';
 import { POLICIES } from './policies.js';
 
 // Deterministic randomness so every reseed looks the same.
@@ -237,6 +239,30 @@ async function main() {
   await JoiningPlan.create({ orgId, personId: kabir._id, joiningDate: joinDate, status: 'active', tasks });
   console.log(`Created ${jobs.length} jobs and ${apps.length} applications`);
 
+  // Past hiring: closed roles with HR decisions already made, so the shortlist model has something to learn from.
+  const pastDefs = SAMPLE_JOBS.filter((j) => ['DevOps Engineer', 'Data Analyst', 'Customer Support Lead'].includes(j.title));
+  const pastJobs = await Job.insertMany(
+    pastDefs.map((j) => ({ orgId, title: `${j.title} (earlier round)`, departmentId: j.title === 'Customer Support Lead' ? deptDocs['Customer Success'] ?? deptDocs.Engineering : deptDocs.Engineering, location: pick(CITIES), description: 'Closed role from an earlier hiring round.', mustHave: j.mustHave, niceToHave: j.niceToHave, minYears: j.minYears, status: 'closed', stages: DEFAULT_STAGES })),
+  );
+  const pastPeople: Record<string, any>[] = [];
+  const pastApps: Record<string, any>[] = [];
+  for (const row of makeRows(180, 11, pastDefs)) {
+    const job = pastJobs[pastDefs.indexOf(pastDefs.find((d) => d.title === row.job.title)!)];
+    const p = mkPerson(orgId, 'mail.example', { name: row.name, status: 'candidate', employeeCode: undefined, designation: undefined, joiningDate: undefined });
+    pastPeople.push(p);
+    const { parsed, score } = scoreApplication(job, row.resumeText);
+    const stage = row.label ? pick(['shortlisted', 'hr_interview', 'tech_interview', 'selected']) : 'rejected';
+    const appliedAt = new Date(Date.now() - int(60, 200) * 86400_000);
+    pastApps.push({ orgId, jobId: job._id, personId: p._id, stage, resumeText: row.resumeText, parsed, score, history: [{ stage: 'applied', at: appliedAt, byName: row.name }, { stage: 'screening', at: appliedAt, byName: 'Automation' }, { stage, at: new Date(appliedAt.getTime() + int(2, 10) * 86400_000), byName: named.hr.name }] });
+  }
+  await Person.insertMany(pastPeople);
+  await Application.insertMany(pastApps);
+  const trained = await trainCompanyModel(orgId, 'Neha Sharma');
+  const all = await Application.find({ orgId }, { jobId: 1, resumeText: 1 }).lean();
+  const jobById = new Map([...jobs, ...pastJobs].map((j) => [String(j._id), j]));
+  await Application.bulkWrite(await Promise.all(all.map(async (a) => ({ updateOne: { filter: { _id: a._id }, update: { $set: { 'score.ml': await mlScore(orgId, jobById.get(String(a.jobId)) ?? {}, a.resumeText ?? '') } } } }))));
+  console.log(`Added ${pastApps.length} past decisions; shortlist model ${trained.trained ? `v${trained.version}: agrees with HR ${trained.accuracy}% (rules ${trained.rulesAccuracy}%), trained in ${trained.trainMs} ms` : trained.reason}`);
+
   // ---------- Demo logins ----------
   const logins: { email: string; person: Record<string, any>; role: Role }[] = [
     { email: 'admin@democo.example', person: named.ceo, role: 'company_admin' },
@@ -361,7 +387,7 @@ async function main() {
 
   // ---------- Automation history (last 30 days) ----------
   const runs: Record<string, any>[] = [];
-  const weights: [string, number][] = [['auto_screen', 40], ['candidate_updates', 30], ['leave_notify', 55], ['leave_attendance', 45], ['onboarding_plan', 5], ['joining_activation', 4], ['leave_escalation', 6], ['laptop_reserve', 5], ['asset_handover', 4], ['ticket_route', 46], ['ticket_sla', 7], ['ticket_autoclose', 9]];
+  const weights: [string, number][] = [['auto_screen', 40], ['candidate_updates', 30], ['leave_notify', 55], ['leave_attendance', 45], ['onboarding_plan', 5], ['joining_activation', 4], ['leave_escalation', 6], ['laptop_reserve', 5], ['asset_handover', 4], ['ticket_route', 46], ['ticket_sla', 7], ['ticket_autoclose', 9], ['shortlist_retrain', 2]];
   for (const [key, n] of weights) {
     const t = TEMPLATES.find((x) => x.key === key)!;
     for (let i = 0; i < n; i++) runs.push({ orgId, key, trigger: t.trigger, status: rnd() < 0.02 ? 'failed' : 'done', minutesSaved: t.minutesSaved, steps: [{ action: t.name, result: 'Completed' }], at: new Date(Date.now() - rnd() * 30 * 86400_000) });
