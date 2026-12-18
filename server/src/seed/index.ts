@@ -5,7 +5,7 @@
  */
 import bcrypt from 'bcryptjs';
 import mongoose, { Types } from 'mongoose';
-import { config } from '../config.js';
+import { config, mongoOptions } from '../config.js';
 import { addDays, dayKey, isWeekend } from '../lib/http.js';
 import { Department, Membership, Notification, Organization, User, type Role } from '../models/core.js';
 import { Application, DEFAULT_STAGES, Job, JoiningPlan } from '../models/hiring.js';
@@ -49,7 +49,7 @@ async function main() {
   if (!local && process.env.ALLOW_SEED !== 'yes') {
     throw new Error('Refusing to reset a remote database. Set ALLOW_SEED=yes if you really mean to wipe it and load demo data.');
   }
-  await mongoose.connect(config.mongoUrl);
+  await mongoose.connect(config.mongoUrl, mongoOptions());
   const dbName = mongoose.connection.db!.databaseName;
   console.log(`Resetting database "${dbName}"...`);
   await mongoose.connection.dropDatabase();

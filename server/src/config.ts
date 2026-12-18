@@ -13,3 +13,9 @@ export const config = {
   anthropicKey: process.env.ANTHROPIC_API_KEY || '',
   isProd: process.env.NODE_ENV === 'production',
 };
+
+/** Connection options: when the URL names no database (".../?..." or ending in "/"), use "acevector" instead of MongoDB's default "test". */
+export function mongoOptions(url = config.mongoUrl): { dbName?: string } {
+  const path = url.replace(/^mongodb(\+srv)?:\/\/[^/]*/, '').split('?')[0].replace(/^\//, '');
+  return path ? {} : { dbName: 'acevector' };
+}

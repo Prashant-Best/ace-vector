@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
-import { config } from './config.js';
+import { config, mongoOptions } from './config.js';
 import { startAutomationWorker } from './services/automation.js';
 import { flushUsage, startMeteringFlush } from './services/metering.js';
 
 async function main() {
-  await mongoose.connect(config.mongoUrl);
+  await mongoose.connect(config.mongoUrl, mongoOptions());
   // Name only, never the password: helps check a deploy points at the right database.
   const conn = mongoose.connection;
   const orgs = await conn.db!.collection('organizations').countDocuments();
