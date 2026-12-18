@@ -106,6 +106,9 @@ export default function Candidate() {
                       <Button variant="secondary" onClick={() => confirm('Decline this offer?') && respond.mutate({ id: a._id, accept: false })} disabled={respond.isPending}>
                         Decline
                       </Button>
+                      <a href={`/api/candidate/applications/${a._id}/offer-letter.pdf`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-lg px-3 text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-ink">
+                        Offer letter (PDF)
+                      </a>
                     </div>
                   </div>
                 )}

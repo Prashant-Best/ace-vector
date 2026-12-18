@@ -12,6 +12,10 @@ export const config = {
   demoMode: process.env.DEMO_MODE === '1',
   anthropicKey: process.env.ANTHROPIC_API_KEY || '',
   isProd: process.env.NODE_ENV === 'production',
+  brevoKey: process.env.BREVO_API_KEY?.trim() || '',
+  emailFrom: process.env.EMAIL_FROM_ADDRESS?.trim() || '',
+  emailFromName: process.env.EMAIL_FROM_NAME?.trim() || 'Ace Vector',
+  appUrl: (process.env.APP_URL || (process.env.CLIENT_ORIGIN ?? 'http://localhost:5174').split(',')[0]).trim(),
 };
 
 /** Connection options: when the URL names no database (".../?..." or ending in "/"), use "acevector" instead of MongoDB's default "test". */

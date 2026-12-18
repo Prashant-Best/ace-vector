@@ -50,6 +50,7 @@ const applicationSchema = new Schema(
       designation: String,
       status: { type: String, enum: ['sent', 'accepted', 'declined'] },
       sentAt: Date,
+      sentByName: String,
       respondedAt: Date,
     },
   },

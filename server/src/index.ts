@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { config, mongoOptions } from './config.js';
 import { startAutomationWorker } from './services/automation.js';
+import { startEmailWorker } from './services/email.js';
 import { flushUsage, startMeteringFlush } from './services/metering.js';
 
 async function main() {
@@ -12,13 +13,15 @@ async function main() {
   console.log(`Database "${conn.name}" on ${conn.host} (${orgs} companies)`);
   const app = createApp();
   const server = app.listen(config.port, () => {
-    console.log(`Ace Vector API on http://localhost:${config.port} (AI: ${config.anthropicKey ? 'Claude' : 'demo mode'})`);
+    console.log(`Ace Vector API on http://localhost:${config.port} (AI: ${config.anthropicKey ? 'Claude' : 'demo mode'}, email: ${config.brevoKey && config.emailFrom ? 'Brevo' : 'log only'})`);
   });
   const stopWorker = startAutomationWorker();
+  const stopEmail = startEmailWorker();
   const flush = startMeteringFlush();
 
   const shutdown = async () => {
     stopWorker();
+    stopEmail();
     clearInterval(flush);
     await flushUsage().catch(() => {});
     server.close();

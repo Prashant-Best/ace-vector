@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Bell, Bot, Banknote, FileText, Briefcase, Building2, CalendarCheck, CalendarDays, CheckCheck, ClipboardList, Gauge, Home, LifeBuoy, Laptop, IndianRupee, LogOut, Menu, Network, ScrollText, ShieldCheck, Sparkles, UserPlus, Users, Workflow, X,
+  Bell, Bot, Banknote, FileText, Mail, Briefcase, Building2, CalendarCheck, CalendarDays, CheckCheck, ClipboardList, Gauge, Home, LifeBuoy, Laptop, IndianRupee, LogOut, Menu, Network, ScrollText, ShieldCheck, Sparkles, UserPlus, Users, Workflow, X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
@@ -28,6 +28,7 @@ const NAV: Record<string, Item[]> = {
     { to: '/company/payslips', label: 'My payslips', icon: <FileText size={I} /> },
     { to: '/company/costs', label: 'Costs', icon: <IndianRupee size={I} />, roles: ['company_admin', 'hr'] },
     { to: '/company/assistant', label: 'HR assistant', icon: <Sparkles size={I} /> },
+    { to: '/company/email', label: 'Email', icon: <Mail size={I} />, roles: ['company_admin', 'hr'] },
     { to: '/company/audit', label: 'Audit log', icon: <ScrollText size={I} />, roles: ['company_admin', 'hr'] },
   ],
   '/employee': [

@@ -138,7 +138,7 @@ export const TEMPLATES: Template[] = [
       };
       const msg = messages[app.stage ?? ''];
       if (!msg) return 'skipped';
-      await notifyUser(orgId, await userOf(orgId, app.personId), `${job?.title}: update`, msg, '/candidate');
+      await notifyUser(orgId, await userOf(orgId, app.personId), `${job?.title}: update`, msg, '/candidate', { email: true, kind: 'candidate_update' });
       step('Notified candidate', app.stage ?? '');
     },
   },
@@ -168,7 +168,7 @@ export const TEMPLATES: Template[] = [
       );
       step('Joining plan created', `${tasks.length} tasks for joiner, HR, IT and manager`);
       const p = await Person.findById(app.personId).lean();
-      await notifyUser(orgId, await userOf(orgId, app.personId), 'Welcome aboard!', 'Your joining plan is ready. Start with your documents.', '/joining');
+      await notifyUser(orgId, await userOf(orgId, app.personId), 'Welcome aboard!', 'Your joining plan is ready. Start with your documents.', '/joining', { email: true, kind: 'welcome' });
       await notifyRoles(orgId, ['hr', 'it', 'company_admin'], `New joiner: ${p?.name}`, `Joining on ${joiningDate}. Tasks assigned.`, '/company/onboarding');
       if (job?.hiringManagerPersonId) await notifyUser(orgId, await userOf(orgId, job.hiringManagerPersonId), `${p?.name} joins your team on ${joiningDate}`, 'Assign a buddy and share a first-week plan.', '/employee');
       step('Notified', 'Joiner, HR, IT and hiring manager');
@@ -201,7 +201,7 @@ export const TEMPLATES: Template[] = [
         await Salary.create({ orgId, personId: person._id, ctcAnnual: offer.offer.ctcInr, ptState: ptStateFor(person.location), pf: true, effectiveFrom: currentMonth(), updatedByName: 'Automation' });
         step('Salary set from offer', `₹${offer.offer.ctcInr.toLocaleString('en-IN')} a year`);
       }
-      await notifyUser(orgId, await userOf(orgId, person._id), 'You are now an employee', 'Your employee portal, attendance and leave are ready.', '/employee');
+      await notifyUser(orgId, await userOf(orgId, person._id), 'You are now an employee', 'Your employee portal, attendance and leave are ready.', '/employee', { email: true, kind: 'welcome' });
       step('Notified', person.name);
     },
   },
@@ -217,10 +217,10 @@ export const TEMPLATES: Template[] = [
       if (!lr) return 'skipped';
       const p = await Person.findById(lr.personId).lean();
       if (lr.approverPersonId) {
-        await notifyUser(orgId, await userOf(orgId, lr.approverPersonId), `Leave request from ${p?.name}`, `${lr.days} day(s), ${lr.from} to ${lr.to}`, '/employee/approvals');
+        await notifyUser(orgId, await userOf(orgId, lr.approverPersonId), `Leave request from ${p?.name}`, `${lr.days} day(s), ${lr.from} to ${lr.to}`, '/employee/approvals', { email: true, kind: 'leave' });
         step('Sent to manager', 'Approval request delivered');
       } else {
-        await notifyRoles(orgId, ['hr'], `Leave request from ${p?.name}`, `${lr.days} day(s). No manager on record.`, '/company/leave');
+        await notifyRoles(orgId, ['hr'], `Leave request from ${p?.name}`, `${lr.days} day(s). No manager on record.`, '/company/leave', { email: true, kind: 'leave' });
         step('Sent to HR', 'No manager on record');
       }
     },
@@ -240,7 +240,7 @@ export const TEMPLATES: Template[] = [
         await Attendance.updateOne({ orgId, personId: lr.personId, date }, { $set: { status: 'on_leave', source: 'leave' } }, { upsert: true });
       }
       step('Attendance updated', `${days.length} day(s) marked On leave`);
-      await notifyUser(orgId, await userOf(orgId, lr.personId), 'Leave approved', `${lr.from} to ${lr.to}`, '/employee/leave');
+      await notifyUser(orgId, await userOf(orgId, lr.personId), 'Leave approved', `${lr.from} to ${lr.to}`, '/employee/leave', { email: true, kind: 'leave' });
       step('Notified employee', 'Approval message sent');
     },
   },
@@ -257,7 +257,7 @@ export const TEMPLATES: Template[] = [
       const stuck = await LeaveRequest.find({ orgId, status: 'pending', escalatedToHr: false, createdAt: { $lt: cutoff } }).lean();
       if (!stuck.length) return 'skipped';
       await LeaveRequest.updateMany({ _id: { $in: stuck.map((s) => s._id) } }, { escalatedToHr: true });
-      await notifyRoles(orgId, ['hr'], `${stuck.length} leave request(s) waiting too long`, 'Managers have not answered. Please decide.', '/company/leave');
+      await notifyRoles(orgId, ['hr'], `${stuck.length} leave request(s) waiting too long`, 'Managers have not answered. Please decide.', '/company/leave', { email: true, kind: 'leave' });
       step('Escalated to HR', `${stuck.length} request(s)`);
     },
   },
@@ -338,7 +338,7 @@ export const TEMPLATES: Template[] = [
       }
       await t.save();
       const p = await Person.findById(t.requesterPersonId).lean();
-      await notifyRoles(orgId, [t.team as 'it' | 'hr'], `New ${t.category} ticket TKT-${t.number}`, `${p?.name}: ${t.subject}`, '/company/helpdesk');
+      await notifyRoles(orgId, [t.team as 'it' | 'hr'], `New ${t.category} ticket TKT-${t.number}`, `${p?.name}: ${t.subject}`, '/company/helpdesk', { email: true, kind: 'ticket' });
       step('Sent to team', t.team === 'it' ? 'IT' : 'HR');
     },
   },
@@ -361,7 +361,7 @@ export const TEMPLATES: Template[] = [
       step('Worked out pay', `${t?.people ?? 0} people, net ₹${(t?.net ?? 0).toLocaleString('en-IN')}`);
       step('Unpaid days from attendance', `${t?.lopDays ?? 0} day(s)`);
       if (run?.missingSalary?.length) step('Missing salary', run.missingSalary.map((m) => m.name).join(', '));
-      await notifyRoles(orgId, ['hr', 'company_admin'], `Payroll for ${month} is ready to check`, `${t?.people ?? 0} payslips drafted${run?.missingSalary?.length ? `, ${run.missingSalary.length} without a salary` : ''}`, '/company/payroll');
+      await notifyRoles(orgId, ['hr', 'company_admin'], `Payroll for ${month} is ready to check`, `${t?.people ?? 0} payslips drafted${run?.missingSalary?.length ? `, ${run.missingSalary.length} without a salary` : ''}`, '/company/payroll', { email: true, kind: 'payroll' });
     },
   },
   {
@@ -377,7 +377,7 @@ export const TEMPLATES: Template[] = [
       await Ticket.updateMany({ _id: { $in: late.map((t) => t._id) } }, { breached: true });
       for (const team of ['it', 'hr'] as const) {
         const n = late.filter((t) => t.team === team).length;
-        if (n) await notifyRoles(orgId, [team, 'company_admin'], `${n} ${team === 'it' ? 'IT' : 'HR'} ticket(s) past deadline`, late.filter((t) => t.team === team).map((t) => `TKT-${t.number}`).join(', '), '/company/helpdesk');
+        if (n) await notifyRoles(orgId, [team, 'company_admin'], `${n} ${team === 'it' ? 'IT' : 'HR'} ticket(s) past deadline`, late.filter((t) => t.team === team).map((t) => `TKT-${t.number}`).join(', '), '/company/helpdesk', { email: true, kind: 'ticket' });
       }
       step('Flagged late tickets', late.map((t) => `TKT-${t.number}`).join(', '));
     },

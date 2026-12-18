@@ -126,7 +126,7 @@ serviceRouter.post('/assets/:id/assign', async (req, res) => {
   asset.history.push({ action: `Handed to ${person.name}`, byName: a.name, note });
   await asset.save();
   await audit(a, 'asset.assign', `${asset.tag} → ${person.name}`);
-  if (person.userId) await notifyUser(a.orgId, person.userId, `${asset.name} is now yours`, `Asset ${asset.tag}. Raise a helpdesk ticket if anything is wrong with it.`, '/help');
+  if (person.userId) await notifyUser(a.orgId, person.userId, `${asset.name} is now yours`, `Asset ${asset.tag}. Raise a helpdesk ticket if anything is wrong with it.`, '/help', { email: true, kind: 'asset' });
   res.json({ asset });
 });
 
@@ -285,7 +285,7 @@ serviceRouter.post('/tickets/:id/comments', async (req, res) => {
       t.assigneeUserId = a.userId;
       t.assigneeName = a.name;
     }
-    await notifyUser(a.orgId, t.requesterUserId, `Reply on TKT-${t.number}`, body.text.slice(0, 140), '/help');
+    await notifyUser(a.orgId, t.requesterUserId, `Reply on TKT-${t.number}`, body.text.slice(0, 140), '/help', { email: true, kind: 'ticket' });
   } else if (isRequester) {
     if (t.status === 'waiting') t.status = 'in_progress';
     if (['resolved'].includes(t.status)) t.status = 'in_progress';
@@ -331,7 +331,7 @@ serviceRouter.patch('/tickets/:id', async (req, res) => {
   }
   await t.save();
   if (t.status === 'resolved' && before !== 'resolved') {
-    await notifyUser(a.orgId, t.requesterUserId, `TKT-${t.number} resolved`, `${t.subject}. Reply if it is not fixed.`, '/help');
+    await notifyUser(a.orgId, t.requesterUserId, `TKT-${t.number} resolved`, `${t.subject}. Reply if it is not fixed.`, '/help', { email: true, kind: 'ticket' });
     await emit(a.orgId, 'ticket.resolved', { ticketId: t._id.toString() });
   }
   if (isHandler) await audit(a, 'ticket.update', `TKT-${t.number}`, body);

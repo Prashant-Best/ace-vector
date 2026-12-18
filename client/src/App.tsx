@@ -5,6 +5,7 @@ import Candidate from './pages/candidate/Candidate';
 import Assets from './pages/company/Assets';
 import Audit from './pages/company/Audit';
 import Payroll from './pages/company/Payroll';
+import Email from './pages/company/Email';
 import MyPayslips from './pages/shared/Payslips';
 import AttendanceDay from './pages/company/AttendanceDay';
 import Automations from './pages/company/Automations';
@@ -63,6 +64,7 @@ export default function App() {
         <Route path="payslips" element={<MyPayslips />} />
         <Route path="costs" element={<CompanyCosts />} />
         <Route path="assistant" element={<Assistant />} />
+        <Route path="email" element={<Email />} />
         <Route path="audit" element={<Audit />} />
       </Route>
 

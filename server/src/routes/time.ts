@@ -5,7 +5,7 @@ import { can, requireOrg, requirePerm } from '../auth/session.js';
 import { badRequest, dayKey, forbidden, HttpError, notFound, parse, workingDaysBetween } from '../lib/http.js';
 import { Organization } from '../models/core.js';
 import { Attendance, LeaveBalance, LeaveRequest, LeaveType, Person } from '../models/people.js';
-import { audit } from '../services/audit.js';
+import { audit, notifyUser } from '../services/audit.js';
 import { emit } from '../services/events.js';
 import { isInTeam, reportIds } from '../services/people.js';
 
@@ -172,6 +172,10 @@ timeRouter.post('/leave/requests/:id/decide', async (req, res) => {
       { $inc: { used: lr.days }, $setOnInsert: { allowed: type?.daysPerYear ?? null } },
       { upsert: true },
     );
+  }
+  if (body.decision === 'rejected') {
+    const p = await Person.findById(lr.personId, { userId: 1 }).lean();
+    await notifyUser(a.orgId, p?.userId, 'Leave not approved', `${lr.from} to ${lr.to}${body.note ? `. Note from ${a.name}: ${body.note}` : `, decided by ${a.name}`}`, '/employee/leave', { email: true, kind: 'leave' });
   }
   await emit(a.orgId, body.decision === 'approved' ? 'leave.approved' : 'leave.rejected', { leaveId: String(lr._id) });
   await audit(a, `leave.${body.decision}`, String(lr._id));

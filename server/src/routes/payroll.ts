@@ -153,7 +153,7 @@ payrollRouter.post('/payroll/runs/:month/finalise', async (req, res) => {
   const label = new Date(`${month}-01T00:00:00Z`).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   for (const s of slips) {
     const m = users.get(String(s.personId));
-    if (m) await notifyUser(a.orgId, m.userId, `Your payslip for ${label} is ready`, 'Open it to see your pay and deductions.', `${['company_admin', 'hr', 'it'].includes(m.role) ? '/company' : '/employee'}/payslips`);
+    if (m) await notifyUser(a.orgId, m.userId, `Your payslip for ${label} is ready`, 'Open it to see your pay and deductions.', `${['company_admin', 'hr', 'it'].includes(m.role) ? '/company' : '/employee'}/payslips`, { email: true, kind: 'payslip' });
   }
   await audit(a, 'payroll.finalised', month, { people: slips.length });
   res.json({ run: await PayrollRun.findById(run._id).lean() });

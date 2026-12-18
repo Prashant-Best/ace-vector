@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Brain, Briefcase, CheckCircle2, Download, ExternalLink, MapPin, Plus, RefreshCw, Send, XCircle } from 'lucide-react';
+import { ArrowLeft, Brain, Briefcase, CheckCircle2, Download, ExternalLink, FileText, Mail, MapPin, Plus, RefreshCw, Send, XCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Avatar, Badge, Button, Card, Drawer, Empty, ErrorNote, Field, Input, PageHeader, Progress, Select, Skeleton, Textarea, cx } from '../../components/ui';
@@ -336,7 +336,16 @@ function ApplicationDrawer({ id, canEdit, onClose, jobId, jobTitle }: { id: stri
     qc.invalidateQueries({ queryKey: ['jobs'] });
   };
   const move = useMutation({ mutationFn: () => api.post(`/applications/${id}/move`, { stage, note: note || undefined }), onSuccess: () => (setNote(''), refresh()) });
-  const sendOffer = useMutation({ mutationFn: () => api.post(`/applications/${id}/offer`, { ...offer, ctcInr: Number(offer.ctcInr) }), onSuccess: refresh });
+  const [mailNote, setMailNote] = useState<string | null>(null);
+  type MailResult = { email: { status: string; reason?: string; to: string } | null };
+  const describeMail = (r: MailResult) =>
+    !r.email
+      ? 'No email address on file, so the offer letter was not emailed.'
+      : r.email.status === 'skipped'
+        ? `Offer letter not emailed to ${r.email.to}: ${r.email.reason}.`
+        : `Offer letter is being emailed to ${r.email.to}.`;
+  const sendOffer = useMutation({ mutationFn: () => api.post<MailResult>(`/applications/${id}/offer`, { ...offer, ctcInr: Number(offer.ctcInr) }), onSuccess: (r) => (setMailNote(describeMail(r)), refresh()) });
+  const resendOffer = useMutation({ mutationFn: () => api.post<MailResult>(`/applications/${id}/offer/resend`), onSuccess: (r) => setMailNote(describeMail(r)) });
   const rescore = useMutation({ mutationFn: () => api.post(`/applications/${id}/rescore`), onSuccess: refresh });
   const a = q.data?.application;
 
@@ -425,6 +434,17 @@ function ApplicationDrawer({ id, canEdit, onClose, jobId, jobTitle }: { id: stri
               <div className="mt-1 text-zinc-600">
                 {inr(a.offer.ctcInr)} per year · joining {fmtDate(a.offer.joiningDate)}
               </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <a href={`/api/applications/${a._id}/offer-letter.pdf`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-surface px-3 text-[13px] font-medium hover:bg-zinc-50">
+                  <FileText size={14} /> Offer letter (PDF)
+                </a>
+                {canEdit && a.offer.status === 'sent' && (
+                  <Button variant="ghost" size="sm" onClick={() => resendOffer.mutate()} disabled={resendOffer.isPending}>
+                    <Mail size={14} /> {resendOffer.isPending ? 'Sending…' : 'Email it again'}
+                  </Button>
+                )}
+              </div>
+              {mailNote && <p className="mt-2 text-xs text-zinc-600">{mailNote}</p>}
             </div>
           )}
 

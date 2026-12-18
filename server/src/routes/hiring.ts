@@ -11,6 +11,8 @@ import { emit } from '../services/events.js';
 import { detectType, extractResumeText, RESUME_MAX_BYTES } from '../services/resumeFile.js';
 import { scoreApplication } from '../services/scoring.js';
 import { mlScore, modelStatus, trainCompanyModel } from '../services/shortlist.js';
+import { offerLetterFor, sendOfferEmail } from '../services/offerLetter.js';
+import { appLink, esc, layout, queueEmail } from '../services/email.js';
 import { hashPassword } from './auth.js';
 
 export const hiringRouter = Router();
@@ -103,6 +105,23 @@ hiringRouter.post('/public/orgs/:slug/jobs/:jobId/apply', async (req, res) => {
     await ResumeFile.updateOne({ _id: body.resumeFileId, orgId: org._id, applicationId: null }, { $set: { applicationId: app._id }, $unset: { expiresAt: 1 } });
   }
   await emit(org._id, 'application.created', { applicationId: String(app._id) });
+  await queueEmail({
+    orgId: org._id,
+    to: email,
+    toName: body.name,
+    subject: `We received your application for ${job.title}`,
+    kind: 'application_received',
+    html: layout({
+      orgName: org.name,
+      heading: 'Thanks for applying',
+      paragraphs: [
+        `Hi ${esc(body.name.split(' ')[0])},`,
+        `We have received your application for <b>${esc(job.title)}</b>. Our team reviews every application, and you will get an email when anything changes.`,
+        'You can follow your application any time by signing in with this email address.',
+      ],
+      button: { label: 'Track your application', href: appLink('/candidate') },
+    }),
+  });
   setSession(res, String(user._id), String(org._id));
   res.status(201).json({ ok: true, portal: '/candidate' });
 });
@@ -246,13 +265,45 @@ hiringRouter.post('/applications/:id/offer', async (req, res) => {
   const app = await Application.findOne({ _id: req.params.id, orgId: a.orgId });
   if (!app) throw notFound('Application not found');
   if (!['selected', 'tech_interview', 'hr_interview', 'shortlisted'].includes(app.stage ?? '')) throw badRequest('Move the candidate forward before sending an offer');
-  app.offer = { ...body, status: 'sent', sentAt: new Date() };
+  app.offer = { ...body, status: 'sent', sentAt: new Date(), sentByName: a.name };
   app.stage = 'offer_sent';
   app.history.push({ stage: 'offer_sent', at: new Date(), byName: a.name, note: `Offer: ₹${body.ctcInr.toLocaleString('en-IN')} per year, joining ${body.joiningDate}` });
   await app.save();
   await emit(a.orgId, 'application.stage_changed', { applicationId: String(app._id), stage: 'offer_sent' });
   await audit(a, 'offer.send', String(app._id));
-  res.json({ application: app });
+  const mail = await sendOfferEmail(a.orgId, app._id);
+  res.json({ application: app, email: mail ? { status: mail.status, reason: mail.reason, to: mail.to } : null });
+});
+
+/** Sends the offer letter email again, for example after the candidate fixed a typo in their address. */
+hiringRouter.post('/applications/:id/offer/resend', async (req, res) => {
+  const a = requirePerm(req, 'hiring.write');
+  const app = await Application.findOne({ _id: req.params.id, orgId: a.orgId }, { offer: 1 }).lean();
+  if (app?.offer?.status !== 'sent') throw badRequest('There is no open offer to resend');
+  const mail = await sendOfferEmail(a.orgId, app._id);
+  await audit(a, 'offer.resend', String(app._id));
+  res.json({ email: mail ? { status: mail.status, reason: mail.reason, to: mail.to } : null });
+});
+
+function sendPdf(res: express.Response, pdf: Buffer, filename: string) {
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${filename.replace(/[^\w .-]/g, '')}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(pdf);
+}
+
+hiringRouter.get('/applications/:id/offer-letter.pdf', async (req, res) => {
+  const a = requirePerm(req, 'hiring.write');
+  const o = await offerLetterFor(a.orgId, String(req.params.id));
+  if (!o) throw notFound('No offer for this application');
+  sendPdf(res, o.pdf, o.filename);
+});
+
+hiringRouter.get('/candidate/applications/:id/offer-letter.pdf', async (req, res) => {
+  const a = requirePerm(req, 'candidate.self', 'joining.self');
+  const o = await offerLetterFor(a.orgId, String(req.params.id), a.personId ?? new Types.ObjectId());
+  if (!o) throw notFound('No offer found');
+  sendPdf(res, o.pdf, o.filename);
 });
 
 hiringRouter.post('/applications/:id/rescore', async (req, res) => {
