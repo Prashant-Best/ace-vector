@@ -10,6 +10,7 @@ import { addDays, dayKey, isWeekend } from '../lib/http.js';
 import { Department, Membership, Notification, Organization, User, type Role } from '../models/core.js';
 import { Application, DEFAULT_STAGES, Job, JoiningPlan } from '../models/hiring.js';
 import { AutomationRun, Bill, PolicyDoc, UsageDaily } from '../models/ops.js';
+import { Asset, TEAM_FOR, Ticket } from '../models/service.js';
 import { Attendance, LeaveBalance, LeaveRequest, LeaveType, Person } from '../models/people.js';
 import { joiningTasks, TEMPLATES } from '../services/automation.js';
 import { getSettings } from '../services/costs.js';
@@ -259,12 +260,108 @@ async function main() {
     { orgId, userId: hrUser!._id, title: 'Strong match for Senior React Developer', body: `Sneha Reddy scored ${snehaScore.score.total}/100`, link: `/company/hiring/${reactJob._id}` },
   ]);
 
+  // ---------- Assets: a laptop per person, extras by role, spare stock ----------
+  const assets: Record<string, any>[] = [];
+  const counters: Record<string, number> = {};
+  const tag = (prefix: string) => `AV-${prefix}-${String((counters[prefix] = (counters[prefix] ?? 0) + 1)).padStart(4, '0')}`;
+  const LAPTOPS = [
+    { name: 'Dell Latitude 5440', cost: 78000 },
+    { name: 'Lenovo ThinkPad E14 Gen 5', cost: 72000 },
+    { name: 'Apple MacBook Air M3', cost: 114900 },
+    { name: 'HP EliteBook 840 G10', cost: 96000 },
+  ];
+  const engId = deptDocs.Engineering.toString();
+  const designId = deptDocs.Design.toString();
+  for (const p of employees) {
+    const dept = String(p.departmentId ?? '');
+    const model = dept === designId || (dept === engId && rnd() < 0.3) ? LAPTOPS[2] : pick([LAPTOPS[0], LAPTOPS[1], LAPTOPS[3]]);
+    const bought = p.joiningDate > addDays(today, -1095) ? p.joiningDate : addDays(today, -int(400, 1000));
+    assets.push({ orgId, tag: tag('LAP'), type: 'laptop', name: model.name, serial: `SN${int(10000000, 99999999)}`, status: 'assigned', assignedTo: p._id, purchaseDate: bought, costInr: model.cost, warrantyUntil: addDays(bought, 1095), history: [{ action: `Handed to ${p.name}`, byName: 'Vikram Rao', at: new Date(bought + 'T10:00:00+05:30') }] });
+    if (dept === engId || dept === designId) if (rnd() < 0.55) assets.push({ orgId, tag: tag('MON'), type: 'monitor', name: 'Dell P2423 24" monitor', status: 'assigned', assignedTo: p._id, purchaseDate: bought, costInr: 17500, warrantyUntil: addDays(bought, 1095), history: [{ action: `Handed to ${p.name}`, byName: 'Vikram Rao' }] });
+    if (/Sales|Account|Customer Success/.test(p.designation ?? '') && rnd() < 0.6) assets.push({ orgId, tag: tag('HDS'), type: 'headset', name: 'Jabra Evolve2 40', status: 'assigned', assignedTo: p._id, purchaseDate: bought, costInr: 9500, history: [{ action: `Handed to ${p.name}`, byName: 'Vikram Rao' }] });
+  }
+  for (let i = 0; i < 5; i++) assets.push({ orgId, tag: tag('LAP'), type: 'laptop', name: LAPTOPS[i % 2].name, serial: `SN${int(10000000, 99999999)}`, status: 'in_stock', purchaseDate: addDays(today, -int(5, 40)), costInr: LAPTOPS[i % 2].cost, warrantyUntil: addDays(today, 1060), history: [{ action: 'Added to stock', byName: 'Vikram Rao' }] });
+  assets.push({ orgId, tag: tag('LAP'), type: 'laptop', name: LAPTOPS[0].name, serial: `SN${int(10000000, 99999999)}`, status: 'reserved', reservedFor: kabir._id, purchaseDate: addDays(today, -20), costInr: LAPTOPS[0].cost, warrantyUntil: addDays(today, 1075), history: [{ action: 'Added to stock', byName: 'Vikram Rao' }, { action: 'Kept for Kabir Singh (joining)', byName: 'Automation' }] });
+  for (let i = 0; i < 3; i++) assets.push({ orgId, tag: tag('LAP'), type: 'laptop', name: LAPTOPS[3].name, status: 'repair', purchaseDate: addDays(today, -900), costInr: LAPTOPS[3].cost, warrantyUntil: addDays(today, int(10, 50)), history: [{ action: 'Sent for repair', byName: 'Vikram Rao', note: pick(['Battery swelling', 'Keyboard keys not working', 'Screen flicker']) }] });
+  for (let i = 0; i < 8; i++) assets.push({ orgId, tag: tag('MON'), type: 'monitor', name: 'Dell P2423 24" monitor', status: 'in_stock', purchaseDate: addDays(today, -60), costInr: 17500, history: [{ action: 'Added to stock', byName: 'Vikram Rao' }] });
+  for (let i = 0; i < 4; i++) assets.push({ orgId, tag: tag('HDS'), type: 'headset', name: 'Jabra Evolve2 40', status: 'in_stock', purchaseDate: addDays(today, -60), costInr: 9500, history: [{ action: 'Added to stock', byName: 'Vikram Rao' }] });
+  for (let i = 0; i < 6; i++) assets.push({ orgId, tag: tag('PHN'), type: 'phone', name: 'Samsung Galaxy A35 (sales)', status: 'assigned', assignedTo: pick(employees.filter((e) => /Sales Manager|Key Account/.test(e.designation ?? '')))._id, purchaseDate: addDays(today, -300), costInr: 30999, history: [] });
+  await Asset.insertMany(assets);
+  const assetByPerson = new Map(assets.filter((x) => x.type === 'laptop' && x.assignedTo).map((x) => [String(x.assignedTo), x]));
+
+  // ---------- Helpdesk tickets (last 30 days) ----------
+  const userIdOf = new Map<string, Types.ObjectId>();
+  for (const m of await Membership.find({ orgId }).lean()) if (m.personId) userIdOf.set(String(m.personId), m.userId as Types.ObjectId);
+  const SAMPLES: { category: 'it' | 'hr' | 'payroll' | 'facilities'; subject: string; description: string; priority: 'low' | 'normal' | 'high' | 'urgent'; reply: string }[] = [
+    { category: 'it', subject: 'Laptop battery drains in two hours', description: 'Battery goes from full to 10% within two hours even on light work.', priority: 'normal', reply: 'Please run the battery report and share it. We may need to replace the battery.' },
+    { category: 'it', subject: 'Cannot connect to office VPN', description: 'VPN client says authentication failed since this morning.', priority: 'high', reply: 'Your VPN certificate expired. I have issued a new one, please restart the client.' },
+    { category: 'it', subject: 'Need access to the staging database', description: 'Working on the billing feature and need read access to staging.', priority: 'normal', reply: 'Access granted after manager approval.' },
+    { category: 'it', subject: 'Outlook keeps asking for password', description: 'Prompt appears every few minutes.', priority: 'normal', reply: 'Cleared the cached credentials remotely. It should stop now.' },
+    { category: 'it', subject: 'Laptop screen flickering', description: 'Flickers when the lid is moved.', priority: 'high', reply: 'Please bring the laptop to the IT desk, we will give you a spare while it is repaired.' },
+    { category: 'it', subject: 'Request for a second monitor', description: 'Would help with design reviews.', priority: 'low', reply: 'One is in stock, collect it from the IT desk.' },
+    { category: 'facilities', subject: 'AC not working on 3rd floor', description: 'East wing meeting rooms are very warm.', priority: 'high', reply: 'Technician is on the way.' },
+    { category: 'facilities', subject: 'Access card stopped working', description: 'Card does not open the main door.', priority: 'urgent', reply: 'Card re-activated. Please try again.' },
+    { category: 'hr', subject: 'How many casual leaves can I carry forward?', description: 'I have 5 casual leaves left this year.', priority: 'low', reply: 'Casual leave does not carry forward. Earned leave carries up to the limit in the policy.' },
+    { category: 'hr', subject: 'Experience letter for visa application', description: 'Need an experience letter on letterhead for my visa.', priority: 'normal', reply: 'Letter prepared and shared by email.' },
+    { category: 'hr', subject: 'Update my address in records', description: 'I moved to a new flat last month.', priority: 'low', reply: 'Updated. Please also update it in the bank details if needed.' },
+    { category: 'hr', subject: 'Work from home for a week', description: 'Family function out of town, can I work remotely?', priority: 'normal', reply: 'Approved by your manager, please follow the remote work policy.' },
+    { category: 'payroll', subject: 'Payslip shows wrong HRA', description: 'November payslip HRA is lower than my offer letter.', priority: 'high', reply: 'Checked: it was a proration error. Difference will be paid in December.' },
+    { category: 'payroll', subject: 'Form 16 for last year', description: 'Need Form 16 for filing returns.', priority: 'normal', reply: 'Shared in your email.' },
+    { category: 'payroll', subject: 'Reimbursement not received', description: 'Submitted travel bills two months ago.', priority: 'normal', reply: 'Approved, will be paid with this month salary.' },
+  ];
+  const SLA: Record<string, number> = { urgent: 4, high: 8, normal: 24, low: 72 };
+  const handlers = { it: { id: userIdOf.get(String(named.it._id))!, name: named.it.name }, hr: { id: userIdOf.get(String(named.hr._id))!, name: named.hr.name } };
+  const askers = [named.employee, named.employee, named.manager, ...sample(employees, 40)];
+  const ticketDocs: Record<string, any>[] = [];
+  for (let i = 0; i < 46; i++) {
+    const smp = SAMPLES[i % SAMPLES.length];
+    const who = askers[i % askers.length];
+    const created = new Date(Date.now() - (i < 8 ? rnd() * 2 : 2 + rnd() * 28) * 86400_000);
+    const team = TEAM_FOR[smp.category];
+    const due = new Date(created.getTime() + SLA[smp.priority] * 3600_000);
+    const h = handlers[team];
+    const status = i < 4 ? 'open' : i < 8 ? 'in_progress' : i < 10 ? 'waiting' : i < 14 ? 'resolved' : 'closed';
+    const responded = status !== 'open';
+    const firstResponse = responded ? new Date(created.getTime() + rnd() * SLA[smp.priority] * 0.6 * 3600_000) : undefined;
+    const late = rnd() < 0.12;
+    const resolvedAt = ['resolved', 'closed'].includes(status) ? new Date(created.getTime() + (late ? 1.4 : 0.3 + rnd() * 0.6) * SLA[smp.priority] * 3600_000) : undefined;
+    const comments: Record<string, any>[] = [];
+    if (responded) comments.push({ byName: h.name, byUserId: h.id, text: smp.reply, kind: 'reply', at: firstResponse });
+    if (status === 'waiting') comments.push({ byName: h.name, byUserId: h.id, text: 'Waiting for your reply before we continue.', kind: 'reply', at: new Date(firstResponse!.getTime() + 600_000) });
+    if (resolvedAt) comments.push({ byName: 'System', text: `${h.name} marked this resolved`, kind: 'system', at: resolvedAt });
+    ticketDocs.push({
+      orgId,
+      number: 0,
+      requesterPersonId: who._id,
+      requesterUserId: userIdOf.get(String(who._id)) ?? new Types.ObjectId(),
+      category: smp.category,
+      team,
+      subject: smp.subject,
+      description: smp.description,
+      priority: smp.priority,
+      status,
+      assigneeUserId: responded ? h.id : undefined,
+      assigneeName: responded ? h.name : undefined,
+      assetId: smp.category === 'it' && /aptop|screen|battery/i.test(smp.subject) ? assetByPerson.get(String(who._id))?._id : undefined,
+      dueAt: due,
+      breached: (!resolvedAt && due < new Date()) || late,
+      firstResponseAt: firstResponse,
+      resolvedAt,
+      comments,
+      createdAt: created,
+      updatedAt: resolvedAt ?? firstResponse ?? created,
+    });
+  }
+  ticketDocs.sort((x, y) => x.createdAt - y.createdAt).forEach((t, i) => (t.number = 1001 + i));
+  await Ticket.insertMany(ticketDocs, { timestamps: false } as never);
+  console.log(`Created ${assets.length} assets and ${ticketDocs.length} helpdesk tickets`);
+
   // ---------- Policies ----------
   await PolicyDoc.insertMany(POLICIES.map((p) => ({ ...p, orgId })));
 
   // ---------- Automation history (last 30 days) ----------
   const runs: Record<string, any>[] = [];
-  const weights: [string, number][] = [['auto_screen', 40], ['candidate_updates', 30], ['leave_notify', 55], ['leave_attendance', 45], ['onboarding_plan', 5], ['joining_activation', 4], ['leave_escalation', 6]];
+  const weights: [string, number][] = [['auto_screen', 40], ['candidate_updates', 30], ['leave_notify', 55], ['leave_attendance', 45], ['onboarding_plan', 5], ['joining_activation', 4], ['leave_escalation', 6], ['laptop_reserve', 5], ['asset_handover', 4], ['ticket_route', 46], ['ticket_sla', 7], ['ticket_autoclose', 9]];
   for (const [key, n] of weights) {
     const t = TEMPLATES.find((x) => x.key === key)!;
     for (let i = 0; i < n; i++) runs.push({ orgId, key, trigger: t.trigger, status: rnd() < 0.02 ? 'failed' : 'done', minutesSaved: t.minutesSaved, steps: [{ action: t.name, result: 'Completed' }], at: new Date(Date.now() - rnd() * 30 * 86400_000) });

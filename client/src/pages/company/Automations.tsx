@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, CalendarDays, Clock, UserPlus, Zap } from 'lucide-react';
+import { Briefcase, CalendarDays, Clock, Laptop, LifeBuoy, UserPlus, Zap } from 'lucide-react';
 import { Badge, Card, Input, PageHeader, Skeleton, Stat, Switch, Table, Td } from '../../components/ui';
 import { ago, api } from '../../lib/api';
 import { can, useSession } from '../../lib/auth';
 
-interface Auto { key: string; name: string; description: string; module: 'hiring' | 'onboarding' | 'leave'; trigger: string; minutesSaved: number; enabled: boolean; settings: Record<string, number>; runs30d: number; failed30d: number }
+interface Auto { key: string; name: string; description: string; module: 'hiring' | 'onboarding' | 'leave' | 'assets' | 'helpdesk'; trigger: string; minutesSaved: number; enabled: boolean; settings: Record<string, number>; runs30d: number; failed30d: number }
 interface Run { _id: string; name: string; status: string; at: string; minutesSaved: number; steps: { action: string; result: string }[] }
 
-const MODULE_ICON = { hiring: <Briefcase size={16} />, onboarding: <UserPlus size={16} />, leave: <CalendarDays size={16} /> };
+const MODULE_ICON = { hiring: <Briefcase size={16} />, onboarding: <UserPlus size={16} />, leave: <CalendarDays size={16} />, assets: <Laptop size={16} />, helpdesk: <LifeBuoy size={16} /> };
 const TRIGGER: Record<string, string> = {
   'application.created': 'When someone applies',
   'application.stage_changed': 'When a candidate moves stage',
@@ -17,7 +17,7 @@ const TRIGGER: Record<string, string> = {
   'leave.approved': 'When leave is approved',
   schedule: 'Checks every minute',
 };
-const SETTING_LABEL: Record<string, string> = { notifyAbove: 'Tell recruiters when score is at least', afterHours: 'Escalate after (hours)' };
+const SETTING_LABEL: Record<string, string> = { notifyAbove: 'Tell recruiters when score is at least', afterHours: 'Escalate after (hours)', urgentHours: 'Reply deadline for urgent (hours)', highHours: 'Reply deadline for high (hours)', normalHours: 'Reply deadline for normal (hours)', lowHours: 'Reply deadline for low (hours)', afterDays: 'Close resolved tickets after (days)' };
 
 export default function Automations() {
   const { data: s } = useSession();

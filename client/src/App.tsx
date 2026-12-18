@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequirePortal, useSession } from './lib/auth';
 import Candidate from './pages/candidate/Candidate';
+import Assets from './pages/company/Assets';
 import Audit from './pages/company/Audit';
 import AttendanceDay from './pages/company/AttendanceDay';
 import Automations from './pages/company/Automations';
@@ -18,6 +19,7 @@ import { CareersJob, CareersList } from './pages/public/Careers';
 import Landing from './pages/public/Landing';
 import Assistant from './pages/shared/Assistant';
 import CompanyCosts from './pages/shared/Costs';
+import { HelpdeskQueue, HelpRedirect, MyHelp } from './pages/shared/Helpdesk';
 import { JobPipeline, JobsList } from './pages/shared/Hiring';
 import LeaveApprovals from './pages/shared/LeaveApprovals';
 import People from './pages/shared/People';
@@ -52,6 +54,8 @@ export default function App() {
         <Route path="hiring" element={<CompanyHiring />} />
         <Route path="hiring/:id" element={<JobPipeline base="/company/hiring" />} />
         <Route path="onboarding" element={<Onboarding />} />
+        <Route path="assets" element={<Assets />} />
+        <Route path="helpdesk" element={<HelpdeskQueue />} />
         <Route path="automations" element={<Automations />} />
         <Route path="costs" element={<CompanyCosts />} />
         <Route path="assistant" element={<Assistant />} />
@@ -67,11 +71,13 @@ export default function App() {
         <Route path="leave" element={<Leave />} />
         <Route path="attendance" element={<MyAttendance />} />
         <Route path="directory" element={<People title="Directory" />} />
+        <Route path="help" element={<MyHelp />} />
         <Route path="assistant" element={<Assistant />} />
       </Route>
 
       <Route path="/joining" element={<Portal portal="/joining" />}>
         <Route index element={<Joining />} />
+        <Route path="help" element={<MyHelp />} />
         <Route path="assistant" element={<Assistant />} />
       </Route>
 
@@ -84,6 +90,7 @@ export default function App() {
         <Route path="costs" element={<PlatformCosts />} />
       </Route>
 
+      <Route path="/help" element={<HelpRedirect />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

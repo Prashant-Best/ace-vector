@@ -9,7 +9,9 @@ export type EventType =
   | 'joining.completed'
   | 'leave.requested'
   | 'leave.approved'
-  | 'leave.rejected';
+  | 'leave.rejected'
+  | 'ticket.created'
+  | 'ticket.resolved';
 
 /** Writes the event to the outbox. The automation worker processes it within a couple of seconds. */
 export async function emit(orgId: Types.ObjectId, type: EventType, payload: Record<string, unknown>) {

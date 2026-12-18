@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Bell, Bot, Briefcase, Building2, CalendarCheck, CalendarDays, CheckCheck, ClipboardList, Gauge, Home, IndianRupee, LogOut, Menu, Network, ScrollText, ShieldCheck, Sparkles, UserPlus, Users, Workflow, X,
+  Bell, Bot, Briefcase, Building2, CalendarCheck, CalendarDays, CheckCheck, ClipboardList, Gauge, Home, LifeBuoy, Laptop, IndianRupee, LogOut, Menu, Network, ScrollText, ShieldCheck, Sparkles, UserPlus, Users, Workflow, X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
@@ -21,7 +21,9 @@ const NAV: Record<string, Item[]> = {
     { to: '/company/leave', label: 'Leave', icon: <CalendarDays size={I} />, roles: ['company_admin', 'hr'] },
     { to: '/company/hiring', label: 'Hiring', icon: <Briefcase size={I} />, roles: ['company_admin', 'hr'] },
     { to: '/company/onboarding', label: 'Onboarding', icon: <UserPlus size={I} /> },
-    { to: '/company/automations', label: 'Automations', icon: <Workflow size={I} />, roles: ['company_admin', 'hr'] },
+    { to: '/company/helpdesk', label: 'Helpdesk', icon: <LifeBuoy size={I} /> },
+    { to: '/company/assets', label: 'Assets', icon: <Laptop size={I} /> },
+    { to: '/company/automations', label: 'Automations', icon: <Workflow size={I} />, roles: ['company_admin', 'hr', 'it'] },
     { to: '/company/costs', label: 'Costs', icon: <IndianRupee size={I} />, roles: ['company_admin', 'hr'] },
     { to: '/company/assistant', label: 'HR assistant', icon: <Sparkles size={I} /> },
     { to: '/company/audit', label: 'Audit log', icon: <ScrollText size={I} />, roles: ['company_admin', 'hr'] },
@@ -34,10 +36,12 @@ const NAV: Record<string, Item[]> = {
     { to: '/employee/leave', label: 'Leave', icon: <CalendarDays size={I} /> },
     { to: '/employee/attendance', label: 'Attendance', icon: <CalendarCheck size={I} /> },
     { to: '/employee/directory', label: 'Directory', icon: <Network size={I} /> },
+    { to: '/employee/help', label: 'Help', icon: <LifeBuoy size={I} /> },
     { to: '/employee/assistant', label: 'HR assistant', icon: <Sparkles size={I} /> },
   ],
   '/joining': [
     { to: '/joining', label: 'Joining plan', icon: <ClipboardList size={I} />, end: true },
+    { to: '/joining/help', label: 'Help', icon: <LifeBuoy size={I} /> },
     { to: '/joining/assistant', label: 'Ask HR', icon: <Bot size={I} /> },
   ],
   '/candidate': [

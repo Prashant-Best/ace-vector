@@ -8,6 +8,8 @@ import { notifyRoles, notifyUser, systemAudit } from './audit.js';
 import { emit } from './events.js';
 import { meter } from './metering.js';
 import { scoreApplication } from './scoring.js';
+import { Asset, Ticket } from '../models/service.js';
+import { retrieve } from './assistant.js';
 
 /**
  * Automation templates. Each company switches them on or off and can change their settings.
@@ -26,7 +28,7 @@ interface Template {
   name: string;
   description: string;
   trigger: string;
-  module: 'hiring' | 'onboarding' | 'leave';
+  module: 'hiring' | 'onboarding' | 'leave' | 'assets' | 'helpdesk';
   minutesSaved: number;
   defaults?: Record<string, any>;
   run: (ctx: RunCtx) => Promise<void | 'skipped'>;
@@ -221,6 +223,124 @@ export const TEMPLATES: Template[] = [
       await LeaveRequest.updateMany({ _id: { $in: stuck.map((s) => s._id) } }, { escalatedToHr: true });
       await notifyRoles(orgId, ['hr'], `${stuck.length} leave request(s) waiting too long`, 'Managers have not answered. Please decide.', '/company/leave');
       step('Escalated to HR', `${stuck.length} request(s)`);
+    },
+  },
+  {
+    key: 'laptop_reserve',
+    name: 'Keep a laptop ready for each new joiner',
+    description: 'When an offer is accepted, keeps a laptop from stock aside for the joiner and tells IT. If none is in stock, IT is told to buy one.',
+    trigger: 'offer.accepted',
+    module: 'assets',
+    minutesSaved: 15,
+    async run({ orgId, payload, step }) {
+      const app = await Application.findOne({ _id: payload.applicationId, orgId }).lean();
+      if (!app) return 'skipped';
+      const p = await Person.findById(app.personId).lean();
+      if (await Asset.exists({ orgId, type: 'laptop', $or: [{ reservedFor: app.personId }, { assignedTo: app.personId }] })) return 'skipped';
+      const laptop = await Asset.findOneAndUpdate(
+        { orgId, type: 'laptop', status: 'in_stock' },
+        { status: 'reserved', reservedFor: app.personId, $push: { history: { action: `Kept for ${p?.name} (joining)`, byName: 'Automation', at: new Date() } } },
+        { sort: { purchaseDate: -1 }, returnDocument: 'after' },
+      );
+      if (laptop) {
+        step('Laptop kept aside', `${laptop.tag} ${laptop.name}`);
+        await notifyRoles(orgId, ['it'], `Laptop ${laptop.tag} kept for ${p?.name}`, 'Set it up before their joining date.', '/company/assets');
+      } else {
+        step('No laptop in stock', 'IT asked to buy one');
+        await notifyRoles(orgId, ['it', 'company_admin'], `No laptop in stock for ${p?.name}`, 'Buy or free up a laptop before their joining date.', '/company/assets');
+      }
+    },
+  },
+  {
+    key: 'asset_handover',
+    name: 'Hand over kept items on joining',
+    description: 'When a joiner becomes an employee, everything kept for them is recorded as handed over to them.',
+    trigger: 'joining.completed',
+    module: 'assets',
+    minutesSaved: 5,
+    async run({ orgId, payload, step }) {
+      const items = await Asset.find({ orgId, reservedFor: payload.personId, status: 'reserved' });
+      if (!items.length) return 'skipped';
+      for (const it of items) {
+        it.status = 'assigned';
+        it.assignedTo = it.reservedFor;
+        it.reservedFor = undefined;
+        it.history.push({ action: 'Handed over on joining', byName: 'Automation' });
+        await it.save();
+      }
+      step('Handed over', items.map((i) => i.tag).join(', '));
+    },
+  },
+  {
+    key: 'ticket_route',
+    name: 'Route helpdesk tickets',
+    description: 'Sends each new ticket to IT or HR, sets its reply deadline by priority, and for HR and payroll questions suggests the matching policy so many people get an answer at once.',
+    trigger: 'ticket.created',
+    module: 'helpdesk',
+    minutesSaved: 4,
+    defaults: { urgentHours: 4, highHours: 8, normalHours: 24, lowHours: 72 },
+    async run({ orgId, payload, settings, step }) {
+      const t = await Ticket.findOne({ _id: payload.ticketId, orgId });
+      if (!t) return 'skipped';
+      const hours = Number(settings[`${t.priority}Hours`] ?? 24);
+      t.dueAt = new Date(t.createdAt!.getTime() + hours * 3600_000);
+      step('Deadline set', `${hours} h for ${t.priority} priority`);
+      if (!t.assetId && t.category === 'it' && /laptop|computer|charger|keyboard|screen|battery/i.test(`${t.subject} ${t.description ?? ''}`)) {
+        const asset = await Asset.findOne({ orgId, assignedTo: t.requesterPersonId, type: 'laptop' }).lean();
+        if (asset) {
+          t.assetId = asset._id;
+          step('Linked device', asset.tag);
+        }
+      }
+      if (t.team === 'hr') {
+        const hits = await retrieve(orgId, 'everyone', `${t.subject} ${t.description ?? ''}`, 1);
+        if (hits.length) {
+          const h = hits[0];
+          t.comments.push({ byName: 'Ace Vector', kind: 'suggestion', text: `This may answer your question (${h.title}, ${h.heading}): ${h.text}` });
+          step('Suggested a policy', `${h.title}: ${h.heading}`);
+        }
+      }
+      await t.save();
+      const p = await Person.findById(t.requesterPersonId).lean();
+      await notifyRoles(orgId, [t.team as 'it' | 'hr'], `New ${t.category} ticket TKT-${t.number}`, `${p?.name}: ${t.subject}`, '/company/helpdesk');
+      step('Sent to team', t.team === 'it' ? 'IT' : 'HR');
+    },
+  },
+  {
+    key: 'ticket_sla',
+    name: 'Flag tickets past their deadline',
+    description: 'Marks open tickets that missed their reply deadline and tells the team and the company admin.',
+    trigger: 'schedule',
+    module: 'helpdesk',
+    minutesSaved: 3,
+    async run({ orgId, step }) {
+      const late = await Ticket.find({ orgId, status: { $in: ['open', 'in_progress'] }, breached: false, dueAt: { $lt: new Date() } }, { number: 1, team: 1 }).lean();
+      if (!late.length) return 'skipped';
+      await Ticket.updateMany({ _id: { $in: late.map((t) => t._id) } }, { breached: true });
+      for (const team of ['it', 'hr'] as const) {
+        const n = late.filter((t) => t.team === team).length;
+        if (n) await notifyRoles(orgId, [team, 'company_admin'], `${n} ${team === 'it' ? 'IT' : 'HR'} ticket(s) past deadline`, late.filter((t) => t.team === team).map((t) => `TKT-${t.number}`).join(', '), '/company/helpdesk');
+      }
+      step('Flagged late tickets', late.map((t) => `TKT-${t.number}`).join(', '));
+    },
+  },
+  {
+    key: 'ticket_autoclose',
+    name: 'Close resolved tickets',
+    description: 'Closes resolved tickets when the person has not replied for a few days.',
+    trigger: 'schedule',
+    module: 'helpdesk',
+    minutesSaved: 1,
+    defaults: { afterDays: 3 },
+    async run({ orgId, settings, step }) {
+      const cutoff = new Date(Date.now() - Number(settings.afterDays ?? 3) * 86400_000);
+      const old = await Ticket.find({ orgId, status: 'resolved', resolvedAt: { $lt: cutoff } }, { _id: 1 }).lean();
+      if (!old.length) return 'skipped';
+      await Ticket.updateMany(
+        { _id: { $in: old.map((t) => t._id) } },
+        { status: 'closed', $push: { comments: { byName: 'System', kind: 'system', text: 'Closed automatically: no reply after it was resolved', at: new Date() } } },
+      );
+      step('Closed', `${old.length} ticket(s)`);
     },
   },
 ];

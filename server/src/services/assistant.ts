@@ -37,9 +37,9 @@ const AUDIENCES: Record<string, string[]> = {
   hr: ['everyone', 'managers', 'hr'],
 };
 
-interface Chunk { title: string; heading: string; text: string }
+export interface Chunk { title: string; heading: string; text: string }
 
-async function retrieve(orgId: Types.ObjectId, scope: string, question: string, k = 3): Promise<Chunk[]> {
+export async function retrieve(orgId: Types.ObjectId, scope: string, question: string, k = 3): Promise<Chunk[]> {
   const docs = await PolicyDoc.find({ orgId, audience: { $in: AUDIENCES[scope] as ('everyone' | 'managers' | 'hr')[] } }).lean();
   const chunks: (Chunk & { terms: string[] })[] = docs.flatMap((d) =>
     (d.sections ?? []).map((s) => ({
