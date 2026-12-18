@@ -18,6 +18,8 @@ import { scoreApplication } from '../services/scoring.js';
 import { mlScore, trainCompanyModel } from '../services/shortlist.js';
 import { JOBS as SAMPLE_JOBS, makeRows } from '../ml/sample-data.js';
 import { POLICIES } from './policies.js';
+import { PayrollRun, Payslip, Salary } from '../models/payroll.js';
+import { buildRun, currentMonth, ptStateFor } from '../services/payroll.js';
 
 // Deterministic randomness so every reseed looks the same.
 let seed = 20261218;
@@ -384,6 +386,34 @@ async function main() {
 
   // ---------- Policies ----------
   await PolicyDoc.insertMany(POLICIES.map((p) => ({ ...p, orgId })));
+
+  // ---------- Payroll: salaries by level, and the last three months paid ----------
+  const ctcFor = (title = '') => {
+    const band: [number, number] =
+      /Chief|CFO/.test(title) ? [5_000_000, 7_000_000]
+      : /^VP|^Head of/.test(title) ? [3_200_000, 4_800_000]
+      : /Manager|Lead|Partner/.test(title) && !/Associate|Customer Success Manager|Key Account/.test(title) ? [1_700_000, 2_800_000]
+      : /Senior|Product Manager|Security|DevOps|Key Account|Financial Analyst/.test(title) ? [1_100_000, 2_000_000]
+      : /Executive|Coordinator|Support Engineer|IT Support|Sales Development|Accountant/.test(title) ? [240_000, 520_000]
+      : [500_000, 1_200_000];
+    return Math.round(int(band[0], band[1]) / 10_000) * 10_000;
+  };
+  await Salary.insertMany(
+    employees.map((p) => ({ orgId, personId: p._id, ctcAnnual: ctcFor(p.designation), ptState: ptStateFor(p.location), pf: true, effectiveFrom: p.joiningDate?.slice(0, 7), updatedByName: named.hr.name })),
+  );
+  const thisMonth = currentMonth();
+  const paidMonths = [3, 2, 1].map((n) => {
+    const d = new Date(`${thisMonth}-15T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - n);
+    return d.toISOString().slice(0, 7);
+  });
+  for (const m of paidMonths) {
+    const run = await buildRun(orgId, m, named.hr.name);
+    const lastDay = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0));
+    await PayrollRun.updateOne({ _id: run!._id }, { status: 'finalised', finalisedAt: lastDay, finalisedByName: named.hr.name });
+    await Payslip.updateMany({ runId: run!._id }, { status: 'finalised' });
+  }
+  console.log(`Set ${employees.length} salaries and finalised payroll for ${paidMonths.join(', ')}`);
 
   // ---------- Automation history (last 30 days) ----------
   const runs: Record<string, any>[] = [];

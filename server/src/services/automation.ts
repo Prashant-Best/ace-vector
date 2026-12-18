@@ -11,6 +11,8 @@ import { scoreApplication } from './scoring.js';
 import { Asset, Ticket } from '../models/service.js';
 import { retrieve } from './assistant.js';
 import { modelStatus, mlScore, trainCompanyModel } from './shortlist.js';
+import { Salary, PayrollRun } from '../models/payroll.js';
+import { buildRun, currentMonth, ptStateFor } from './payroll.js';
 
 /**
  * Automation templates. Each company switches them on or off and can change their settings.
@@ -29,7 +31,7 @@ interface Template {
   name: string;
   description: string;
   trigger: string;
-  module: 'hiring' | 'onboarding' | 'leave' | 'assets' | 'helpdesk';
+  module: 'hiring' | 'onboarding' | 'leave' | 'assets' | 'helpdesk' | 'payroll';
   minutesSaved: number;
   defaults?: Record<string, any>;
   run: (ctx: RunCtx) => Promise<void | 'skipped'>;
@@ -194,6 +196,11 @@ export const TEMPLATES: Template[] = [
         await LeaveBalance.updateOne({ orgId, personId: person._id, typeId: t._id, year }, { $setOnInsert: { allowed: t.daysPerYear, used: 0 } }, { upsert: true });
       }
       step('Leave balances created', types.map((t) => t.code).join(', '));
+      const offer = await Application.findOne({ orgId, personId: person._id, stage: 'offer_accepted' }, { offer: 1 }).lean();
+      if (offer?.offer?.ctcInr && !(await Salary.exists({ orgId, personId: person._id }))) {
+        await Salary.create({ orgId, personId: person._id, ctcAnnual: offer.offer.ctcInr, ptState: ptStateFor(person.location), pf: true, effectiveFrom: currentMonth(), updatedByName: 'Automation' });
+        step('Salary set from offer', `₹${offer.offer.ctcInr.toLocaleString('en-IN')} a year`);
+      }
       await notifyUser(orgId, await userOf(orgId, person._id), 'You are now an employee', 'Your employee portal, attendance and leave are ready.', '/employee');
       step('Notified', person.name);
     },
@@ -333,6 +340,28 @@ export const TEMPLATES: Template[] = [
       const p = await Person.findById(t.requesterPersonId).lean();
       await notifyRoles(orgId, [t.team as 'it' | 'hr'], `New ${t.category} ticket TKT-${t.number}`, `${p?.name}: ${t.subject}`, '/company/helpdesk');
       step('Sent to team', t.team === 'it' ? 'IT' : 'HR');
+    },
+  },
+  {
+    key: 'payroll_draft',
+    name: 'Prepare the monthly payroll',
+    description: 'On the chosen day each month, works out everyone’s pay from salaries and attendance, and tells HR the draft is ready to check and finalise.',
+    trigger: 'schedule',
+    module: 'payroll',
+    minutesSaved: 240,
+    defaults: { onDay: 25 },
+    async run({ orgId, settings, step }) {
+      const day = Number(new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric' }).format(new Date()));
+      if (day < Number(settings.onDay ?? 25)) return 'skipped';
+      const month = currentMonth();
+      if (await PayrollRun.exists({ orgId, month })) return 'skipped';
+      if (!(await Salary.exists({ orgId }))) return 'skipped';
+      const run = await buildRun(orgId, month, 'Automation');
+      const t = run?.totals;
+      step('Worked out pay', `${t?.people ?? 0} people, net ₹${(t?.net ?? 0).toLocaleString('en-IN')}`);
+      step('Unpaid days from attendance', `${t?.lopDays ?? 0} day(s)`);
+      if (run?.missingSalary?.length) step('Missing salary', run.missingSalary.map((m) => m.name).join(', '));
+      await notifyRoles(orgId, ['hr', 'company_admin'], `Payroll for ${month} is ready to check`, `${t?.people ?? 0} payslips drafted${run?.missingSalary?.length ? `, ${run.missingSalary.length} without a salary` : ''}`, '/company/payroll');
     },
   },
   {

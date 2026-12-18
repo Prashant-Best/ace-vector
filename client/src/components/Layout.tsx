@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Bell, Bot, Briefcase, Building2, CalendarCheck, CalendarDays, CheckCheck, ClipboardList, Gauge, Home, LifeBuoy, Laptop, IndianRupee, LogOut, Menu, Network, ScrollText, ShieldCheck, Sparkles, UserPlus, Users, Workflow, X,
+  Bell, Bot, Banknote, FileText, Briefcase, Building2, CalendarCheck, CalendarDays, CheckCheck, ClipboardList, Gauge, Home, LifeBuoy, Laptop, IndianRupee, LogOut, Menu, Network, ScrollText, ShieldCheck, Sparkles, UserPlus, Users, Workflow, X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
@@ -24,6 +24,8 @@ const NAV: Record<string, Item[]> = {
     { to: '/company/helpdesk', label: 'Helpdesk', icon: <LifeBuoy size={I} /> },
     { to: '/company/assets', label: 'Assets', icon: <Laptop size={I} /> },
     { to: '/company/automations', label: 'Automations', icon: <Workflow size={I} />, roles: ['company_admin', 'hr', 'it'] },
+    { to: '/company/payroll', label: 'Payroll', icon: <Banknote size={I} />, roles: ['company_admin', 'hr'] },
+    { to: '/company/payslips', label: 'My payslips', icon: <FileText size={I} /> },
     { to: '/company/costs', label: 'Costs', icon: <IndianRupee size={I} />, roles: ['company_admin', 'hr'] },
     { to: '/company/assistant', label: 'HR assistant', icon: <Sparkles size={I} /> },
     { to: '/company/audit', label: 'Audit log', icon: <ScrollText size={I} />, roles: ['company_admin', 'hr'] },
@@ -36,6 +38,7 @@ const NAV: Record<string, Item[]> = {
     { to: '/employee/leave', label: 'Leave', icon: <CalendarDays size={I} /> },
     { to: '/employee/attendance', label: 'Attendance', icon: <CalendarCheck size={I} /> },
     { to: '/employee/directory', label: 'Directory', icon: <Network size={I} /> },
+    { to: '/employee/payslips', label: 'Payslips', icon: <FileText size={I} /> },
     { to: '/employee/help', label: 'Help', icon: <LifeBuoy size={I} /> },
     { to: '/employee/assistant', label: 'HR assistant', icon: <Sparkles size={I} /> },
   ],

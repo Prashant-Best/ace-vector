@@ -30,10 +30,12 @@ export const PERMS = [
   'assets.manage',
   'helpdesk.self', // raise and follow my own tickets
   'helpdesk.handle', // answer tickets for my team (IT or HR)
+  'payroll.self', // see my own payslips
+  'payroll.manage', // set salaries and run payroll (admin and HR only)
 ] as const;
 export type Perm = (typeof PERMS)[number];
 
-const employeeBase: Perm[] = ['people.read.basic', 'attendance.self', 'leave.self', 'assistant.use', 'assets.self', 'helpdesk.self'];
+const employeeBase: Perm[] = ['people.read.basic', 'attendance.self', 'leave.self', 'assistant.use', 'assets.self', 'helpdesk.self', 'payroll.self'];
 
 export const ROLE_PERMS: Record<Role, Perm[]> = {
   company_admin: [...PERMS],
@@ -41,7 +43,7 @@ export const ROLE_PERMS: Record<Role, Perm[]> = {
     ...employeeBase,
     'people.read.team', 'people.read.all', 'people.write', 'attendance.read.team', 'attendance.read.all',
     'leave.approve.team', 'leave.approve.all', 'hiring.read', 'hiring.write', 'onboarding.read', 'onboarding.hr',
-    'onboarding.it', 'automation.read', 'cost.read', 'policy.manage', 'audit.read', 'assets.read', 'helpdesk.handle',
+    'onboarding.it', 'automation.read', 'cost.read', 'policy.manage', 'audit.read', 'assets.read', 'helpdesk.handle', 'payroll.manage',
   ],
   it: [...employeeBase, 'onboarding.read', 'onboarding.it', 'assets.read', 'assets.manage', 'helpdesk.handle', 'automation.read'],
   manager: [...employeeBase, 'people.read.team', 'attendance.read.team', 'leave.approve.team', 'hiring.read'],

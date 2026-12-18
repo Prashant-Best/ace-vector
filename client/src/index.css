@@ -147,3 +147,32 @@
     animation: none;
   }
 }
+
+/* Printing a payslip prints only the payslip, in light colours. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body * {
+    visibility: hidden;
+    animation: none !important;
+    transform: none !important;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  :root {
+    color-scheme: light;
+  }
+  .print-area .payslip {
+    border: 0;
+    background: #fff;
+    color: #000;
+  }
+}

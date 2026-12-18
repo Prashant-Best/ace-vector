@@ -10,6 +10,7 @@ import { hiringRouter } from './routes/hiring.js';
 import { opsRouter } from './routes/ops.js';
 import { peopleRouter } from './routes/people.js';
 import { serviceRouter } from './routes/service.js';
+import { payrollRouter } from './routes/payroll.js';
 import { timeRouter } from './routes/time.js';
 import { meteringMiddleware } from './services/metering.js';
 
@@ -31,6 +32,7 @@ export function createApp() {
   app.use('/api', hiringRouter);
   app.use('/api', opsRouter);
   app.use('/api', serviceRouter);
+  app.use('/api', payrollRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'NOT_FOUND', message: 'No such endpoint' }));
   app.use(errorHandler);
   return app;

@@ -4,6 +4,8 @@ import { RequirePortal, useSession } from './lib/auth';
 import Candidate from './pages/candidate/Candidate';
 import Assets from './pages/company/Assets';
 import Audit from './pages/company/Audit';
+import Payroll from './pages/company/Payroll';
+import MyPayslips from './pages/shared/Payslips';
 import AttendanceDay from './pages/company/AttendanceDay';
 import Automations from './pages/company/Automations';
 import CompanyHome from './pages/company/CompanyHome';
@@ -57,6 +59,8 @@ export default function App() {
         <Route path="assets" element={<Assets />} />
         <Route path="helpdesk" element={<HelpdeskQueue />} />
         <Route path="automations" element={<Automations />} />
+        <Route path="payroll" element={<Payroll />} />
+        <Route path="payslips" element={<MyPayslips />} />
         <Route path="costs" element={<CompanyCosts />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="audit" element={<Audit />} />
@@ -72,6 +76,7 @@ export default function App() {
         <Route path="attendance" element={<MyAttendance />} />
         <Route path="directory" element={<People title="Directory" />} />
         <Route path="help" element={<MyHelp />} />
+        <Route path="payslips" element={<MyPayslips />} />
         <Route path="assistant" element={<Assistant />} />
       </Route>
 
