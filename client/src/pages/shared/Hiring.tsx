@@ -153,7 +153,7 @@ export function JobsList({ base, canCreate }: { base: string; canCreate?: boolea
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {q.data.jobs.map((j) => (
-            <Link key={j._id} to={`${base}/${j._id}`} className="group rounded-xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md">
+            <Link key={j._id} to={`${base}/${j._id}`} className="group rounded-xl border border-zinc-200/80 bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-md">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="font-semibold group-hover:text-brand-700">{j.title}</div>
@@ -286,7 +286,7 @@ export function JobPipeline({ base }: { base: string }) {
                 </div>
                 <div className="space-y-2">
                   {items.map((a) => (
-                    <button key={a._id} onClick={() => setOpen(a._id)} className="block w-full rounded-lg border border-zinc-200/80 bg-white p-3 text-left shadow-xs transition-shadow hover:shadow-md">
+                    <button key={a._id} onClick={() => setOpen(a._id)} className="block w-full rounded-lg border border-zinc-200/80 bg-surface p-3 text-left shadow-xs transition-shadow hover:shadow-md">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="truncate text-sm font-medium">{a.personId.name}</div>
@@ -312,7 +312,7 @@ export function JobPipeline({ base }: { base: string }) {
           <summary className="cursor-pointer text-zinc-500">{rejected.length} not moving forward</summary>
           <div className="mt-2 flex flex-wrap gap-2">
             {rejected.map((a) => (
-              <button key={a._id} onClick={() => setOpen(a._id)} className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs hover:bg-zinc-50">
+              <button key={a._id} onClick={() => setOpen(a._id)} className="rounded-md border border-zinc-200 bg-surface px-2.5 py-1 text-xs hover:bg-zinc-50">
                 {a.personId.name} · {a.score?.total}
               </button>
             ))}

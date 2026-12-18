@@ -22,9 +22,9 @@ export default function LeaveApprovals({ scope }: { scope?: 'team' }) {
   return (
     <div>
       <PageHeader title={scope ? 'Approvals' : 'Leave requests'} subtitle={scope ? 'Leave requests from your team.' : 'All leave requests in the company. Requests a manager has not answered in 48 hours are flagged.'} />
-      <div className="mb-4 inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-sm">
+      <div className="mb-4 inline-flex rounded-lg border border-zinc-200 bg-surface p-0.5 text-sm">
         {(['pending', 'decided'] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`rounded-md px-3 py-1.5 ${tab === t ? 'bg-ink text-white' : 'text-zinc-600 hover:text-ink'}`}>
+          <button key={t} onClick={() => setTab(t)} className={`rounded-md px-3 py-1.5 ${tab === t ? 'bg-primary text-on-primary font-medium' : 'text-zinc-600 hover:text-ink'}`}>
             {t === 'pending' ? 'Waiting' : 'Decided'}
           </button>
         ))}

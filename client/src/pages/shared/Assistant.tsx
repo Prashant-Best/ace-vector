@@ -65,7 +65,7 @@ export default function Assistant({ compact }: { compact?: boolean }) {
                 <p className="mt-3 text-sm font-medium">Ask anything about leave, attendance, travel or joining</p>
                 <div className="mx-auto mt-5 flex max-w-xl flex-wrap justify-center gap-2">
                   {SUGGESTIONS.map((s) => (
-                    <button key={s} onClick={() => ask.mutate(s)} className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[13px] text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50">
+                    <button key={s} onClick={() => ask.mutate(s)} className="rounded-full border border-zinc-200 bg-surface px-3 py-1.5 text-[13px] text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50">
                       {s}
                     </button>
                   ))}
@@ -75,7 +75,7 @@ export default function Assistant({ compact }: { compact?: boolean }) {
             {msgs.map((m, i) => (
               <div key={i} className="space-y-3">
                 <div className="flex justify-end">
-                  <div className="max-w-[80%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-sm text-white">{m.q}</div>
+                  <div className="max-w-[80%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-on-primary">{m.q}</div>
                 </div>
                 {!m.a && !m.error && <div className="text-sm text-zinc-400">Looking through your policies…</div>}
                 {m.error && <div className="text-sm text-red-600">{m.error}</div>}
@@ -104,10 +104,10 @@ export default function Assistant({ compact }: { compact?: boolean }) {
               onChange={(e) => setQ(e.target.value)}
               placeholder="Ask a question…"
               maxLength={500}
-              className="h-11 flex-1 rounded-xl border border-zinc-200 bg-white px-4 text-sm focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15 focus:outline-none"
+              className="h-11 flex-1 rounded-xl border border-zinc-200 bg-surface px-4 text-sm focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15 focus:outline-none"
               aria-label="Your question"
             />
-            <button disabled={q.trim().length < 3 || ask.isPending} className="grid h-11 w-11 place-items-center rounded-xl bg-ink text-white transition-opacity disabled:opacity-40" aria-label="Ask">
+            <button disabled={q.trim().length < 3 || ask.isPending} className="grid h-11 w-11 place-items-center rounded-xl bg-primary text-on-primary transition-opacity disabled:opacity-40" aria-label="Ask">
               <ArrowUp size={18} />
             </button>
           </form>

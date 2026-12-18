@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, FileText, MapPin, Uploa
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Logo } from '../../components/Logo';
-import { Badge, Button, Card, Empty, ErrorNote, Field, Input, Skeleton, Textarea } from '../../components/ui';
+import { Badge, Button, Card, Empty, ErrorNote, Field, Input, Skeleton, Textarea, ThemeSwitch } from '../../components/ui';
 import { api } from '../../lib/api';
 
 interface PubJob { _id: string; title: string; location?: string; employmentType?: string; department?: string; minYears?: number; description?: string; mustHave?: string[]; niceToHave?: string[] }
@@ -11,12 +11,15 @@ interface PubJob { _id: string; title: string; location?: string; employmentType
 function Shell({ org, children }: { org?: string; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-zinc-200/70 bg-white">
+      <header className="border-b border-zinc-200/70 bg-surface">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-5">
           <span className="font-semibold">{org ?? ' '}</span>
-          <Link to="/login" className="text-sm text-zinc-600 hover:text-ink">
-            Candidate sign in
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeSwitch />
+            <Link to="/login" className="text-sm text-zinc-600 hover:text-ink">
+              Candidate sign in
+            </Link>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-4xl px-5 py-10">{children}</main>
@@ -48,7 +51,7 @@ export function CareersList() {
           </Card>
         )}
         {q.data?.jobs.map((j) => (
-          <Link key={j._id} to={`/careers/${slug}/${j._id}`} className="group flex items-center gap-4 rounded-xl border border-zinc-200 bg-white p-5 transition-shadow hover:shadow-md">
+          <Link key={j._id} to={`/careers/${slug}/${j._id}`} className="group flex items-center gap-4 rounded-xl border border-zinc-200 bg-surface p-5 transition-shadow hover:shadow-md">
             <div className="flex-1">
               <div className="font-semibold group-hover:text-brand-700">{j.title}</div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-zinc-500">

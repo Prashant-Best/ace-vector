@@ -1,6 +1,7 @@
-import { X } from 'lucide-react';
+import { Monitor, Moon, Sun, X } from 'lucide-react';
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { initials } from '../lib/api';
+import { useTheme } from '../lib/theme';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 export { cx };
@@ -13,10 +14,10 @@ export function Button({ variant = 'primary', size = 'md', className, ...p }: Bu
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,transform,box-shadow] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100',
         size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-10 px-4 text-sm',
-        variant === 'primary' && 'bg-ink text-white hover:bg-zinc-800',
-        variant === 'secondary' && 'border border-zinc-200 bg-white text-ink shadow-xs hover:bg-zinc-50',
+        variant === 'primary' && 'bg-primary text-on-primary hover:bg-primary-strong',
+        variant === 'secondary' && 'border border-zinc-200 bg-surface text-ink shadow-xs hover:bg-zinc-50',
         variant === 'ghost' && 'text-zinc-600 hover:bg-zinc-100 hover:text-ink',
-        variant === 'danger' && 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
+        variant === 'danger' && 'border border-red-200 bg-surface text-red-700 hover:bg-red-50',
         className,
       )}
     />
@@ -25,7 +26,7 @@ export function Button({ variant = 'primary', size = 'md', className, ...p }: Bu
 
 export function Card({ children, className, title, action, pad = true }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode; pad?: boolean }) {
   return (
-    <section className={cx('rounded-xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]', className)}>
+    <section className={cx('rounded-xl border border-zinc-200/80 bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]', className)}>
       {(title || action) && (
         <header className="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-3.5">
           <h2 className="text-sm font-semibold text-ink">{title}</h2>
@@ -51,7 +52,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'good' | 'warn' | 'bad' }) {
   return (
-    <div className="rounded-xl border border-zinc-200/80 bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="rounded-xl border border-zinc-200/80 bg-surface px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <div className="text-[13px] text-zinc-500">{label}</div>
       <div className={cx('tabular mt-1 text-2xl font-semibold tracking-tight', tone === 'good' && 'text-emerald-700', tone === 'warn' && 'text-amber-700', tone === 'bad' && 'text-red-700')}>{value}</div>
       {hint && <div className="mt-1 text-xs text-zinc-500">{hint}</div>}
@@ -76,7 +77,7 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   return (
     <span
       className="inline-grid shrink-0 place-items-center rounded-full font-semibold text-ink/80"
-      style={{ width: size, height: size, fontSize: size * 0.36, background: `oklch(0.92 0.04 ${hue})` }}
+      style={{ width: size, height: size, fontSize: size * 0.36, background: `oklch(var(--avatar-l) var(--avatar-c) ${hue})` }}
       aria-hidden
     >
       {initials(name)}
@@ -95,7 +96,7 @@ export function Field({ label, hint, children, error }: { label: string; hint?: 
   );
 }
 
-const inputCls = 'block w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-ink shadow-xs placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15';
+const inputCls = 'block w-full rounded-lg border border-zinc-300 bg-surface px-3 text-sm text-ink shadow-xs placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15';
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, 'h-10', p.className)} />;
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, 'h-10 pr-8', p.className)} />;
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputCls, 'py-2', p.className)} />;
@@ -130,8 +131,8 @@ export function Drawer({ open, onClose, title, children, wide }: { open: boolean
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-ink/25 backdrop-blur-[1px]" onClick={onClose} />
-      <div className={cx('absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-2xl', wide ? 'max-w-2xl' : 'max-w-lg')} style={{ animation: 'rise .25s cubic-bezier(.2,.8,.2,1) both' }}>
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px]" onClick={onClose} />
+      <div className={cx('absolute inset-y-0 right-0 flex w-full flex-col bg-surface shadow-2xl', wide ? 'max-w-2xl' : 'max-w-lg')} style={{ animation: 'rise .25s cubic-bezier(.2,.8,.2,1) both' }}>
         <header className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
           <h2 className="text-base font-semibold">{title}</h2>
           <button onClick={onClose} className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100" aria-label="Close">
@@ -155,7 +156,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       onClick={() => onChange(!checked)}
       className={cx('relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors', checked ? 'bg-emerald-600' : 'bg-zinc-300')}
     >
-      <span className={cx('absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200', checked && 'translate-x-5')} />
+      <span className={cx('absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform duration-200', checked && 'translate-x-5')} />
     </button>
   );
 }
@@ -234,3 +235,30 @@ export const STATUS_LABEL: Record<string, string> = {
   repair: 'In repair',
   retired: 'Retired',
 };
+
+/** Light / Dark / System switch (the choice is saved in this browser). */
+export function ThemeSwitch({ className }: { className?: string }) {
+  const [pref, setPref] = useTheme();
+  const opts = [
+    { v: 'light' as const, icon: <Sun size={14} />, label: 'Light' },
+    { v: 'dark' as const, icon: <Moon size={14} />, label: 'Dark' },
+    { v: 'system' as const, icon: <Monitor size={14} />, label: 'Same as device' },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Theme" className={cx('inline-flex rounded-lg border border-zinc-200 bg-surface p-0.5', className)}>
+      {opts.map((o) => (
+        <button
+          key={o.v}
+          role="radio"
+          aria-checked={pref === o.v}
+          title={o.label}
+          aria-label={o.label}
+          onClick={() => setPref(o.v)}
+          className={cx('grid h-7 w-7 place-items-center rounded-md transition-colors', pref === o.v ? 'bg-zinc-100 text-ink' : 'text-zinc-500 hover:text-ink')}
+        >
+          {o.icon}
+        </button>
+      ))}
+    </div>
+  );
+}

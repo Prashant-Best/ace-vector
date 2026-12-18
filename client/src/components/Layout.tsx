@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ago, api } from '../lib/api';
 import { useAuthActions, useSession, type Role } from '../lib/auth';
-import { Avatar, cx } from './ui';
+import { Avatar, ThemeSwitch, cx } from './ui';
 import { Logo } from './Logo';
 
 interface Item { to: string; label: string; icon: ReactNode; roles?: Role[]; end?: boolean }
@@ -69,7 +69,7 @@ export function Layout({ portal }: { portal: string }) {
           end={i.end}
           onClick={() => setOpen(false)}
           className={({ isActive }) =>
-            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] transition-colors', isActive ? 'bg-white/10 font-medium text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-100')
+            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] transition-colors', isActive ? 'bg-primary/15 font-medium text-white ring-1 ring-inset ring-primary/25' : 'text-white/60 hover:bg-white/5 hover:text-white')
           }
         >
           {i.icon}
@@ -82,25 +82,25 @@ export function Layout({ portal }: { portal: string }) {
   return (
     <div className="min-h-dvh lg:pl-60">
       {/* Sidebar */}
-      <aside className={cx('fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-ink py-4 transition-transform lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
+      <aside className={cx('fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-white/5 bg-panel py-4 transition-transform lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <div className="mb-5 flex items-center justify-between px-5">
           <Link to="/" className="text-white">
             <Logo dark />
           </Link>
-          <button className="rounded-md p-1 text-zinc-400 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
+          <button className="rounded-md p-1 text-white/60 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
             <X size={18} />
           </button>
         </div>
         <div className="mx-5 mb-4 rounded-lg bg-white/5 px-3 py-2">
           <div className="truncate text-[13px] font-medium text-white">{workspace}</div>
-          <div className="text-xs text-zinc-400">{s?.roleLabel}</div>
+          <div className="text-xs text-white/55">{s?.roleLabel}</div>
         </div>
         {nav}
-        <div className="mt-auto px-5 text-[11px] leading-relaxed text-zinc-500">
+        <div className="mt-auto px-5 text-[11px] leading-relaxed text-white/40">
           <ShieldCheck size={13} className="mb-1 inline" /> Every request is checked on the server for your company and role.
         </div>
       </aside>
-      {open && <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
 
       {/* Top bar */}
       <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-zinc-200/70 bg-canvas/85 px-4 backdrop-blur lg:px-8">
@@ -108,6 +108,7 @@ export function Layout({ portal }: { portal: string }) {
           <Menu size={20} />
         </button>
         <div className="flex-1" />
+        <ThemeSwitch className="hidden sm:inline-flex" />
         {s?.activeOrgId && <Notifications />}
         <UserMenu />
       </header>
@@ -138,7 +139,7 @@ function Notifications() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="rise absolute right-0 z-50 mt-2 w-[22rem] overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl">
+          <div className="rise absolute right-0 z-50 mt-2 w-[22rem] overflow-hidden rounded-xl border border-zinc-200 bg-surface shadow-xl">
             <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2.5">
               <span className="text-sm font-semibold">Notifications</span>
               {!!data?.unread && (
@@ -189,7 +190,7 @@ function UserMenu() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="rise absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl">
+          <div className="rise absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-surface py-1 shadow-xl">
             <div className="border-b border-zinc-100 px-4 py-2.5 text-xs text-zinc-500">{s.user.email}</div>
             <button
               className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-zinc-50"

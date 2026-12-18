@@ -65,7 +65,7 @@ export default function CompanyHome() {
               ['Costs', 'See what all of this costs per employee, including AI.'],
             ].map(([t, d], i) => (
               <li key={t} className="flex gap-3">
-                <span className="tabular grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-white">{i + 1}</span>
+                <span className="tabular grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary">{i + 1}</span>
                 <span>
                   <span className="font-medium text-ink">{t}.</span> {d}
                 </span>

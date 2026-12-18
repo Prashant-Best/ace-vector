@@ -186,7 +186,7 @@ export default function CompanyCosts() {
               <span className="text-sm text-zinc-600">AI assistant</span>
               <span className="tabular font-semibold">{inr(whatIfAi)}</span>
             </div>
-            <div className="flex items-baseline justify-between rounded-lg bg-ink px-4 py-3 text-white">
+            <div className="flex items-baseline justify-between rounded-lg bg-panel px-4 py-3 text-white">
               <span className="text-sm">Total per month</span>
               <span className="tabular text-lg font-semibold">{inr(baseNoAi + whatIfAi)}</span>
             </div>

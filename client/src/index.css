@@ -1,16 +1,106 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/manrope';
 
+/*
+ * Theme: graphite + emerald (the Fluxnest look). Light is the default; dark is set by
+ * data-theme="dark" on <html> (see index.html and lib/theme.ts). Every page uses the colour
+ * names below, so changing a value here changes the whole app.
+ */
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --color-ink: #101828;
-  --color-canvas: #f6f6f3;
-  --color-brand-50: #eef3ff;
-  --color-brand-100: #dce6ff;
-  --color-brand-200: #bccfff;
-  --color-brand-500: #3b6cf5;
-  --color-brand-600: #2557e6;
-  --color-brand-700: #1c44bb;
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Text, page, cards, primary buttons, and the graphite panel (sidebar, login). */
+  --color-ink: #14181b;
+  --color-canvas: #f6f7f8;
+  --color-surface: #ffffff;
+  --color-panel: #14181b;
+  --color-primary: #10b981;
+  --color-primary-strong: #059669;
+  --color-on-primary: #03251a;
+
+  /* Brand = emerald. Text shades are darker in light mode so they stay readable. */
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #047857;
+  --color-brand-700: #046c4e;
+
+  /* Greys = graphite. */
+  --color-zinc-50: #f1f3f4;
+  --color-zinc-100: #e8ebed;
+  --color-zinc-200: #e1e5e8;
+  --color-zinc-300: #cbd2d7;
+  --color-zinc-400: #8a939a;
+  --color-zinc-500: #626b72;
+  --color-zinc-600: #4a5258;
+  --color-zinc-700: #3a4248;
+  --color-zinc-800: #262b30;
+  --color-zinc-900: #14181b;
+}
+
+:root {
+  color-scheme: light;
+  --avatar-l: 0.92;
+  --avatar-c: 0.04;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --avatar-l: 0.36;
+  --avatar-c: 0.05;
+
+  --color-ink: #e7e9ea;
+  --color-canvas: #0e1012;
+  --color-surface: #16191c;
+  --color-panel: #111315;
+
+  --color-brand-50: color-mix(in oklab, #10b981 12%, #16191c);
+  --color-brand-100: color-mix(in oklab, #10b981 20%, #16191c);
+  --color-brand-600: #34d399;
+  --color-brand-700: #6ee7b7;
+
+  --color-zinc-50: #1c2024;
+  --color-zinc-100: #22272b;
+  --color-zinc-200: #2c3135;
+  --color-zinc-300: #3a4146;
+  --color-zinc-400: #6f777d;
+  --color-zinc-500: #8b9399;
+  --color-zinc-600: #a7afb4;
+  --color-zinc-700: #c4cacd;
+  --color-zinc-800: #dde1e3;
+  --color-zinc-900: #e7e9ea;
+
+  /* Status colours: soft tinted backgrounds and lighter text on dark cards. */
+  --color-emerald-50: color-mix(in oklab, #10b981 12%, #16191c);
+  --color-emerald-100: color-mix(in oklab, #10b981 20%, #16191c);
+  --color-emerald-200: color-mix(in oklab, #10b981 34%, #16191c);
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+  --color-amber-50: color-mix(in oklab, #f59e0b 12%, #16191c);
+  --color-amber-100: color-mix(in oklab, #f59e0b 20%, #16191c);
+  --color-amber-200: color-mix(in oklab, #f59e0b 34%, #16191c);
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+  --color-red-50: color-mix(in oklab, #ef4444 12%, #16191c);
+  --color-red-100: color-mix(in oklab, #ef4444 20%, #16191c);
+  --color-red-200: color-mix(in oklab, #ef4444 34%, #16191c);
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-red-900: #fee2e2;
+  --color-violet-50: color-mix(in oklab, #8b5cf6 14%, #16191c);
+  --color-violet-100: color-mix(in oklab, #8b5cf6 22%, #16191c);
+  --color-violet-700: #c4b5fd;
+  --color-violet-800: #ddd6fe;
+  --color-blue-50: color-mix(in oklab, #3b82f6 14%, #16191c);
+  --color-blue-700: #93c5fd;
+  --color-sky-50: color-mix(in oklab, #0ea5e9 14%, #16191c);
+  --color-sky-700: #7dd3fc;
 }
 
 @layer base {
@@ -20,10 +110,12 @@
   }
   body {
     @apply bg-canvas text-ink;
-    font-feature-settings: 'cv11', 'ss01';
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  ::selection {
+    background: rgba(16, 185, 129, 0.3);
   }
   button {
     cursor: pointer;

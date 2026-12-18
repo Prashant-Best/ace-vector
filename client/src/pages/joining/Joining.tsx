@@ -39,7 +39,7 @@ export default function Joining() {
         <div className="space-y-5">
           <Card>
             <div className="flex flex-wrap items-center gap-5">
-              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-ink text-white">
+              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-primary text-on-primary">
                 <div className="text-center">
                   <div className="tabular text-2xl leading-none font-semibold">{Math.max(days, 0)}</div>
                   <div className="text-[10px] text-zinc-400">days</div>
@@ -81,12 +81,12 @@ export default function Joining() {
                             // Demo: only the file name is recorded. Real storage comes with the documents module.
                             onChange={(e) => e.target.files?.[0] && done.mutate({ key: t.key, fileName: e.target.files[0].name })}
                           />
-                          <button onClick={() => files.current[t.key]?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-[13px] font-medium hover:bg-zinc-50">
+                          <button onClick={() => files.current[t.key]?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-surface px-3 py-1.5 text-[13px] font-medium hover:bg-zinc-50">
                             <Upload size={14} /> Upload
                           </button>
                         </>
                       ) : (
-                        <button onClick={() => done.mutate({ key: t.key })} className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-[13px] font-medium hover:bg-zinc-50">
+                        <button onClick={() => done.mutate({ key: t.key })} className="rounded-lg border border-zinc-200 bg-surface px-3 py-1.5 text-[13px] font-medium hover:bg-zinc-50">
                           Mark done
                         </button>
                       ))}

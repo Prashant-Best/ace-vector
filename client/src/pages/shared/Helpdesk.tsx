@@ -57,9 +57,9 @@ export function HelpdeskQueue() {
         <Stat label="Typical time to resolve" value={st?.medianResolveHours != null ? `${st.medianResolveHours} h` : '–'} hint="Median, last 30 days" />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-sm">
+        <div className="inline-flex rounded-lg border border-zinc-200 bg-surface p-0.5 text-sm">
           {(['active', 'done'] as const).map((t) => (
-            <button key={t} onClick={() => setStatus(t)} className={`rounded-md px-3 py-1.5 ${status === t ? 'bg-ink text-white' : 'text-zinc-600 hover:text-ink'}`}>
+            <button key={t} onClick={() => setStatus(t)} className={`rounded-md px-3 py-1.5 ${status === t ? 'bg-primary text-on-primary font-medium' : 'text-zinc-600 hover:text-ink'}`}>
               {t === 'active' ? 'Open' : 'Resolved and closed'}
             </button>
           ))}
@@ -190,7 +190,7 @@ function TicketDrawer({ id, onClose }: { id: string | null; onClose: () => void 
                     'rounded-xl p-4 text-sm',
                     c.kind === 'suggestion' && 'border border-brand-100 bg-brand-50',
                     c.kind === 'note' && 'border border-amber-200 bg-amber-50',
-                    c.kind === 'reply' && 'border border-zinc-200 bg-white',
+                    c.kind === 'reply' && 'border border-zinc-200 bg-surface',
                   )}
                 >
                   <div className="mb-1 flex items-center gap-2 text-xs text-zinc-500">
@@ -241,9 +241,9 @@ export function MyHelp() {
       <PageHeader title="Help" subtitle="Ask IT, HR, payroll or facilities for anything. You will see every reply here and in your notifications." actions={<Button onClick={() => setCreating(true)}><Plus size={16} /> New request</Button>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <div className="mb-4 inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-sm">
+          <div className="mb-4 inline-flex rounded-lg border border-zinc-200 bg-surface p-0.5 text-sm">
             {(['active', 'done'] as const).map((t) => (
-              <button key={t} onClick={() => setStatus(t)} className={`rounded-md px-3 py-1.5 ${status === t ? 'bg-ink text-white' : 'text-zinc-600 hover:text-ink'}`}>
+              <button key={t} onClick={() => setStatus(t)} className={`rounded-md px-3 py-1.5 ${status === t ? 'bg-primary text-on-primary font-medium' : 'text-zinc-600 hover:text-ink'}`}>
                 {t === 'active' ? 'Open' : 'Resolved'}
               </button>
             ))}

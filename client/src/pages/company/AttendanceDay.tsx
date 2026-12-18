@@ -16,11 +16,11 @@ export default function AttendanceDay({ scope }: { scope?: 'team' }) {
     <div>
       <PageHeader title={scope ? 'My team today' : 'Attendance'} subtitle={scope ? 'Who is in, late or on leave in your team.' : 'Who is in today across the company.'} actions={<Input type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} className="w-44" aria-label="Date" />} />
       <div className="mb-4 flex flex-wrap gap-2">
-        <button onClick={() => setFilter('')} className={cx('rounded-full border px-3 py-1 text-[13px]', !filter ? 'border-ink bg-ink text-white' : 'border-zinc-200 bg-white text-zinc-700')}>
+        <button onClick={() => setFilter('')} className={cx('rounded-full border px-3 py-1 text-[13px]', !filter ? 'border-primary bg-primary text-on-primary' : 'border-zinc-200 bg-surface text-zinc-700')}>
           All <span className="tabular opacity-70">{q.data?.total ?? ''}</span>
         </button>
         {order.map((s) => (
-          <button key={s} onClick={() => setFilter(s)} className={cx('rounded-full border px-3 py-1 text-[13px]', filter === s ? 'border-ink bg-ink text-white' : 'border-zinc-200 bg-white text-zinc-700')}>
+          <button key={s} onClick={() => setFilter(s)} className={cx('rounded-full border px-3 py-1 text-[13px]', filter === s ? 'border-primary bg-primary text-on-primary' : 'border-zinc-200 bg-surface text-zinc-700')}>
             {STATUS_LABEL[s]} <span className="tabular opacity-70">{q.data?.counts[s] ?? 0}</span>
           </button>
         ))}

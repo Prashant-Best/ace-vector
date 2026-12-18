@@ -3,7 +3,7 @@ import { ArrowRight, Building2, Briefcase, Crown, Laptop, ShieldCheck, UserCheck
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Logo';
-import { Button, ErrorNote, Field, Input } from '../components/ui';
+import { Button, ErrorNote, Field, Input, ThemeSwitch } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuthActions, type Session } from '../lib/auth';
 
@@ -52,9 +52,12 @@ export default function Login() {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col px-6 py-8 sm:px-12">
-        <Link to="/">
-          <Logo />
-        </Link>
+        <div className="flex items-center justify-between">
+          <Link to="/">
+            <Logo />
+          </Link>
+          <ThemeSwitch />
+        </div>
         <div className="mx-auto my-auto w-full max-w-sm py-12">
           <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
           <p className="mt-1.5 text-sm text-zinc-500">One sign-in for everyone. We open the workspace that matches your role.</p>
@@ -79,11 +82,11 @@ export default function Login() {
         </div>
       </div>
 
-      <div className="bg-ink px-6 py-10 text-white sm:px-12 lg:py-16">
+      <div className="bg-panel px-6 py-10 text-white sm:px-12 lg:py-16">
         <div className="mx-auto max-w-xl">
           <div className="text-xs font-medium tracking-wide text-brand-200 uppercase">Demo workspace</div>
           <h2 className="mt-2 text-xl font-semibold tracking-tight">Try every role in one click</h2>
-          <p className="mt-1.5 text-sm text-zinc-400">A 300-person sample company with real data. Each account opens its own portal. Password for all: demo1234.</p>
+          <p className="mt-1.5 text-sm text-white/60">A 300-person sample company with real data. Each account opens its own portal. Password for all: demo1234.</p>
           <ErrorNote error={demoLogin.error} />
           <div className="mt-6 grid gap-2 sm:grid-cols-2">
             {demo.data?.accounts.map((a) => (
@@ -100,13 +103,13 @@ export default function Login() {
                     {a.roleLabel}
                     <ArrowRight size={14} className="opacity-0 transition-opacity group-hover:opacity-100" />
                   </span>
-                  <span className="block truncate text-xs text-zinc-400">{a.name}</span>
-                  <span className="mt-1 block text-xs text-zinc-500">{ROLE_HINT[a.role]}</span>
+                  <span className="block truncate text-xs text-white/60">{a.name}</span>
+                  <span className="mt-1 block text-xs text-white/45">{ROLE_HINT[a.role]}</span>
                 </span>
               </button>
             ))}
           </div>
-          {!demo.isLoading && !demo.data?.accounts.length && <p className="mt-6 text-sm text-zinc-400">Demo accounts are switched off on this server.</p>}
+          {!demo.isLoading && !demo.data?.accounts.length && <p className="mt-6 text-sm text-white/60">Demo accounts are switched off on this server.</p>}
         </div>
       </div>
     </div>

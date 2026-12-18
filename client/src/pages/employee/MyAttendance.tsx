@@ -52,7 +52,7 @@ export default function MyAttendance() {
               return (
                 <div
                   key={day}
-                  className={cx('flex aspect-[4/3] flex-col items-center justify-center rounded-lg', r ? CELL[r.status] : weekend ? 'bg-zinc-50 text-zinc-300' : 'bg-white text-zinc-400 ring-1 ring-zinc-100')}
+                  className={cx('flex aspect-[4/3] flex-col items-center justify-center rounded-lg', r ? CELL[r.status] : weekend ? 'bg-zinc-50 text-zinc-300' : 'bg-surface text-zinc-400 ring-1 ring-zinc-100')}
                   title={r ? `${STATUS_LABEL[r.status]}${r.checkIn ? ` · ${fmtTime(r.checkIn)}–${fmtTime(r.checkOut)}` : ''}` : undefined}
                 >
                   <span className="tabular text-sm font-medium">{i + 1}</span>

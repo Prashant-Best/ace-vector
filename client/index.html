@@ -3,7 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101828" />
+    <meta name="theme-color" content="#f6f7f8" />
+    <script>
+      // Apply the saved theme before the page draws (kept in sync with src/lib/theme.ts).
+      (function () {
+        var dark = false;
+        try {
+          var p = localStorage.getItem("av.theme");
+          dark = p === "dark" || (p !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        } catch (e) {}
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        if (dark) document.querySelector("meta[name=theme-color]").setAttribute("content", "#0e1012");
+      })();
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Ace Vector · HR that runs itself</title>
     <meta name="description" content="Hiring, onboarding, people, attendance and leave in one HR platform, with automations that do the busywork and a cost dashboard that shows what it really costs." />
