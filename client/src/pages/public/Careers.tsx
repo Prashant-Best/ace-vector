@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, MapPin } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, FileText, MapPin, Upload, X } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Logo } from '../../components/Logo';
 import { Badge, Button, Card, Empty, ErrorNote, Field, Input, Skeleton, Textarea } from '../../components/ui';
@@ -73,8 +73,20 @@ export function CareersJob() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['public-job', jobId], queryFn: () => api.get<{ org: { name: string }; job: PubJob }>(`/public/orgs/${slug}/jobs/${jobId}`) });
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '', resumeText: '' });
+  const [cv, setCv] = useState<{ fileId: string; fileName: string; warning?: string } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const readCv = useMutation({
+    mutationFn: (file: File) => {
+      if (file.size > 2 * 1024 * 1024) throw new Error('The file is larger than 2 MB');
+      return api.upload<{ fileId: string; fileName: string; text: string; warning?: string }>(`/public/orgs/${slug}/resume`, file);
+    },
+    onSuccess: (r) => {
+      setCv({ fileId: r.fileId, fileName: r.fileName, warning: r.warning });
+      setF((x) => ({ ...x, resumeText: r.text }));
+    },
+  });
   const apply = useMutation({
-    mutationFn: () => api.post<{ portal: string }>(`/public/orgs/${slug}/jobs/${jobId}/apply`, { ...f, phone: f.phone || undefined }),
+    mutationFn: () => api.post<{ portal: string }>(`/public/orgs/${slug}/jobs/${jobId}/apply`, { ...f, phone: f.phone || undefined, resumeFileId: cv?.fileId }),
     onSuccess: async (r) => {
       await qc.invalidateQueries({ queryKey: ['session'] });
       nav(r.portal);
@@ -154,8 +166,43 @@ export function CareersJob() {
               <Field label="Create a password" hint="At least 8 characters. Used to track your application.">
                 <Input required type="password" minLength={8} autoComplete="new-password" value={f.password} onChange={set('password')} />
               </Field>
-              <Field label="Resume" hint="Paste the text of your resume: experience, skills, education, notice period.">
-                <Textarea required minLength={80} rows={9} value={f.resumeText} onChange={set('resumeText')} />
+              <div>
+                <div className="mb-1.5 text-sm font-medium">Resume</div>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) readCv.mutate(file);
+                    e.target.value = '';
+                  }}
+                />
+                {cv ? (
+                  <div className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
+                    <FileText size={16} className="shrink-0 text-brand-600" />
+                    <span className="min-w-0 flex-1 truncate">{cv.fileName}</span>
+                    <button type="button" className="text-zinc-500 hover:text-ink" onClick={() => fileInput.current?.click()}>Replace</button>
+                    <button type="button" aria-label="Remove file" className="text-zinc-400 hover:text-ink" onClick={() => { setCv(null); setF((x) => ({ ...x, resumeText: '' })); }}><X size={15} /></button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={readCv.isPending}
+                    onClick={() => fileInput.current?.click()}
+                    className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-zinc-300 px-4 py-5 text-sm text-zinc-600 hover:border-brand-400 hover:bg-brand-50/40"
+                  >
+                    <Upload size={18} className="text-zinc-400" />
+                    <span className="font-medium text-ink">{readCv.isPending ? 'Reading your CV…' : 'Upload your CV'}</span>
+                    <span className="text-xs">PDF or Word (.docx), up to 2 MB</span>
+                  </button>
+                )}
+                <ErrorNote error={readCv.error} />
+                {cv?.warning && <p className="mt-2 text-xs text-amber-700">{cv.warning}</p>}
+              </div>
+              <Field label={cv ? 'Text we read from your CV' : 'Or paste your resume text'} hint={cv ? 'Check it and fix anything that came out wrong. This is what gets matched to the role.' : 'Experience, skills, education and notice period.'}>
+                <Textarea required minLength={80} rows={cv ? 7 : 6} value={f.resumeText} onChange={set('resumeText')} />
               </Field>
               <ErrorNote error={apply.error} />
               <Button className="w-full" disabled={apply.isPending}>

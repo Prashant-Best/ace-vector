@@ -20,7 +20,9 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return res.status(400).json({ error: 'VALIDATION', message: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') });
   }
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message });
-  const e = err as { name?: string; code?: number; message?: string };
+  const e = err as { name?: string; code?: number; message?: string; type?: string; status?: number };
+  if (e?.type === 'entity.too.large') return res.status(413).json({ error: 'TOO_LARGE', message: 'The file is too large. The limit is 2 MB.' });
+  if (e?.type === 'entity.parse.failed') return res.status(400).json({ error: 'BAD_JSON', message: 'The request could not be read' });
   if (e?.name === 'CastError') return res.status(400).json({ error: 'BAD_ID', message: 'Invalid id' });
   if (e?.code === 11000) return res.status(409).json({ error: 'DUPLICATE', message: 'This already exists' });
   console.error(err);

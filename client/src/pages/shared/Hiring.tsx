@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Briefcase, CheckCircle2, ExternalLink, MapPin, Plus, RefreshCw, Send, XCircle } from 'lucide-react';
+import { ArrowLeft, Briefcase, CheckCircle2, Download, ExternalLink, MapPin, Plus, RefreshCw, Send, XCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Avatar, Badge, Button, Card, Drawer, Empty, ErrorNote, Field, Input, PageHeader, Select, Skeleton, Textarea, cx } from '../../components/ui';
@@ -248,7 +248,7 @@ export function JobPipeline({ base }: { base: string }) {
 
 function ApplicationDrawer({ id, canEdit, onClose, jobId, jobTitle }: { id: string; canEdit: boolean; onClose: () => void; jobId: string; jobTitle: string }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['application', id], queryFn: () => api.get<{ application: App & { resumeText: string } }>(`/applications/${id}`) });
+  const q = useQuery({ queryKey: ['application', id], queryFn: () => api.get<{ application: App & { resumeText: string }; resumeFile?: { fileName: string; size: number } | null }>(`/applications/${id}`) });
   const [stage, setStage] = useState('');
   const [note, setNote] = useState('');
   const [offer, setOffer] = useState({ ctcInr: 1200000, joiningDate: '', designation: jobTitle });
@@ -395,6 +395,11 @@ function ApplicationDrawer({ id, canEdit, onClose, jobId, jobTitle }: { id: stri
             </ol>
           </div>
 
+          {q.data?.resumeFile && (
+            <a href={`/api/applications/${id}/resume-file`} className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm hover:bg-zinc-50">
+              <Download size={15} /> Download original CV <span className="text-zinc-400">{q.data.resumeFile.fileName} · {Math.max(1, Math.round(q.data.resumeFile.size / 1024))} KB</span>
+            </a>
+          )}
           <details>
             <summary className="cursor-pointer text-sm text-zinc-500">Full resume</summary>
             <pre className="mt-2 rounded-lg bg-zinc-50 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-zinc-700">{a.resumeText}</pre>

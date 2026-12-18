@@ -1,13 +1,14 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import { can, requirePerm, setSession } from '../auth/session.js';
 import { badRequest, forbidden, HttpError, notFound, parse } from '../lib/http.js';
 import { Department, Membership, Organization, User } from '../models/core.js';
-import { Application, DEFAULT_STAGES, Job, JoiningPlan } from '../models/hiring.js';
+import { Application, DEFAULT_STAGES, Job, JoiningPlan, ResumeFile } from '../models/hiring.js';
 import { Person } from '../models/people.js';
 import { audit } from '../services/audit.js';
 import { emit } from '../services/events.js';
+import { detectType, extractResumeText, RESUME_MAX_BYTES } from '../services/resumeFile.js';
 import { scoreApplication } from '../services/scoring.js';
 import { hashPassword } from './auth.js';
 
@@ -35,6 +36,43 @@ hiringRouter.get('/public/orgs/:slug/jobs/:jobId', async (req, res) => {
   res.json({ org: { name: org.name, slug: org.slug }, job });
 });
 
+// Upload a CV (PDF or Word). Returns the text so the candidate can check it before applying.
+const uploadsByIp = new Map<string, { n: number; since: number }>();
+hiringRouter.post(
+  '/public/orgs/:slug/resume',
+  express.raw({ type: () => true, limit: RESUME_MAX_BYTES }),
+  async (req, res) => {
+    const org = await orgBySlug(String(req.params.slug));
+    const now = Date.now();
+    const seen = uploadsByIp.get(req.ip ?? '');
+    const count = seen && now - seen.since < 3600_000 ? seen : { n: 0, since: now };
+    if (count.n >= 20) throw new HttpError(429, 'TOO_MANY', 'Too many uploads. Please try again in an hour.');
+    uploadsByIp.set(req.ip ?? '', { ...count, n: count.n + 1 });
+
+    const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!buf.length) throw badRequest('The file was empty');
+    const type = detectType(buf);
+    if (!type) throw badRequest('Please upload a PDF or Word (.docx) file');
+    let text = '';
+    try {
+      text = await extractResumeText(buf, type);
+    } catch {
+      throw badRequest('We could not read this file. Try saving it again as PDF, or paste the text instead.');
+    }
+    const rawName = String(req.headers['x-file-name'] ?? 'resume');
+    let fileName = rawName;
+    try { fileName = decodeURIComponent(rawName); } catch { /* keep raw */ }
+    fileName = fileName.replace(/[^\w .()-]/g, '_').slice(0, 120) || 'resume';
+    const file = await ResumeFile.create({ orgId: org._id, fileName, mimeType: type, size: buf.length, data: buf, expiresAt: new Date(now + 24 * 3600_000) });
+    res.status(201).json({
+      fileId: String(file._id),
+      fileName,
+      text,
+      warning: text.length < 80 ? 'Very little text was found. If this is a scanned CV, please paste the text below.' : undefined,
+    });
+  },
+);
+
 hiringRouter.post('/public/orgs/:slug/jobs/:jobId/apply', async (req, res) => {
   const org = await orgBySlug(String(req.params.slug));
   const body = parse(
@@ -44,6 +82,7 @@ hiringRouter.post('/public/orgs/:slug/jobs/:jobId/apply', async (req, res) => {
       phone: z.string().max(20).optional(),
       password: z.string().min(8).max(100),
       resumeText: z.string().min(80, 'Please paste your full resume').max(20000),
+      resumeFileId: z.string().regex(/^[a-f0-9]{24}$/).optional(),
     }),
     req.body,
   );
@@ -59,6 +98,9 @@ hiringRouter.post('/public/orgs/:slug/jobs/:jobId/apply', async (req, res) => {
   );
   await Membership.create({ orgId: org._id, userId: user._id, role: 'candidate', personId: person._id });
   const app = await Application.create({ orgId: org._id, jobId: job._id, personId: person._id, resumeText: body.resumeText, history: [{ stage: 'applied', at: new Date(), byName: body.name }] });
+  if (body.resumeFileId) {
+    await ResumeFile.updateOne({ _id: body.resumeFileId, orgId: org._id, applicationId: null }, { $set: { applicationId: app._id }, $unset: { expiresAt: 1 } });
+  }
   await emit(org._id, 'application.created', { applicationId: String(app._id) });
   setSession(res, String(user._id), String(org._id));
   res.status(201).json({ ok: true, portal: '/candidate' });
@@ -149,7 +191,22 @@ hiringRouter.get('/applications/:id', async (req, res) => {
   if (!app) throw notFound('Application not found');
   const job = app.jobId as unknown as { hiringManagerPersonId?: Types.ObjectId };
   if (!can(a, 'hiring.write') && !a.personId?.equals(job?.hiringManagerPersonId)) throw forbidden();
-  res.json({ application: app, canEdit: can(a, 'hiring.write') });
+  const file = await ResumeFile.findOne({ orgId: a.orgId, applicationId: app._id }, { fileName: 1, size: 1 }).lean();
+  res.json({ application: app, canEdit: can(a, 'hiring.write'), resumeFile: file ? { fileName: file.fileName, size: file.size } : null });
+});
+
+hiringRouter.get('/applications/:id/resume-file', async (req, res) => {
+  const a = requirePerm(req, 'hiring.read');
+  const app = await Application.findOne({ _id: req.params.id, orgId: a.orgId }).populate('jobId', 'hiringManagerPersonId').lean();
+  if (!app) throw notFound('Application not found');
+  const job = app.jobId as unknown as { hiringManagerPersonId?: Types.ObjectId };
+  if (!can(a, 'hiring.write') && !a.personId?.equals(job?.hiringManagerPersonId)) throw forbidden();
+  const file = await ResumeFile.findOne({ orgId: a.orgId, applicationId: app._id }).lean();
+  if (!file) throw notFound('No file was uploaded for this application');
+  res.setHeader('Content-Type', file.mimeType);
+  res.setHeader('Content-Disposition', `attachment; filename="${file.fileName.replace(/"/g, '')}"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(Buffer.from(file.data.buffer ?? file.data));
 });
 
 hiringRouter.post('/applications/:id/move', async (req, res) => {

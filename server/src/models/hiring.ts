@@ -82,3 +82,19 @@ const joiningPlanSchema = new Schema(
   { timestamps: true },
 );
 export const JoiningPlan = model('JoiningPlan', joiningPlanSchema);
+
+/** The original CV file a candidate uploaded. Unclaimed uploads are removed after a day. */
+const resumeFileSchema = new Schema(
+  {
+    orgId: { type: id, required: true, index: true },
+    applicationId: { type: id, ref: 'Application', index: true },
+    fileName: { type: String, required: true },
+    mimeType: { type: String, required: true },
+    size: Number,
+    data: { type: Buffer, required: true },
+    expiresAt: { type: Date },
+  },
+  { timestamps: true },
+);
+resumeFileSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+export const ResumeFile = model('ResumeFile', resumeFileSchema);

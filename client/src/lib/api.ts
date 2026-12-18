@@ -16,7 +16,21 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+/** Sends a file as the raw request body (used for CV uploads). */
+async function upload<T>(path: string, file: File): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) },
+    body: file,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'ERROR', data.message ?? (res.status === 413 ? 'The file is larger than 2 MB' : 'Something went wrong'));
+  return data as T;
+}
+
 export const api = {
+  upload,
   get: <T>(p: string) => request<T>('GET', p),
   post: <T>(p: string, b: unknown = {}) => request<T>('POST', p, b),
   patch: <T>(p: string, b: unknown) => request<T>('PATCH', p, b),
