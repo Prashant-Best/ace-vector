@@ -8,7 +8,9 @@
     "start": "node --env-file-if-exists=.env dist/index.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "seed": "tsx --env-file-if-exists=.env src/seed/index.ts"
+    "seed": "tsx --env-file-if-exists=.env src/seed/index.ts",
+    "ml:sample": "tsx src/ml/sample-data.ts",
+    "ml:train": "tsx src/ml/train.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
