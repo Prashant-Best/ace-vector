@@ -6,6 +6,10 @@ import { flushUsage, startMeteringFlush } from './services/metering.js';
 
 async function main() {
   await mongoose.connect(config.mongoUrl);
+  // Name only, never the password: helps check a deploy points at the right database.
+  const conn = mongoose.connection;
+  const orgs = await conn.db!.collection('organizations').countDocuments();
+  console.log(`Database "${conn.name}" on ${conn.host} (${orgs} companies)`);
   const app = createApp();
   const server = app.listen(config.port, () => {
     console.log(`Ace Vector API on http://localhost:${config.port} (AI: ${config.anthropicKey ? 'Claude' : 'demo mode'})`);
